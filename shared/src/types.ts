@@ -52,6 +52,12 @@ export interface BallData {
   commentary: string;
 }
 
+export interface SimState {
+  scriptIndex: number;
+  rngState: number;
+  gameNo: number;
+}
+
 export interface MatchState {
   matchId: string;
   innings: number;
@@ -72,4 +78,5 @@ export interface MatchState {
   strikerBalls: number;
   bowlerRuns: number;
   bowlerWickets: number;
+  sim?: SimState;
 }

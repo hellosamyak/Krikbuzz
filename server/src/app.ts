@@ -2,9 +2,17 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler } from 'express';
+import { ZodError } from 'zod';
 import type { HealthResponse } from '@krikbuzz/shared';
+import { authRouter } from './auth.js';
+import { matchesRouter } from './routes/matches.js';
+import { predictionsRouter } from './routes/predictions.js';
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err instanceof ZodError) {
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: err.issues[0]?.message ?? 'Invalid request' } });
+    return;
+  }
   const isBadJson = err instanceof SyntaxError && 'status' in err;
   const code = isBadJson ? 'BAD_JSON' : 'INTERNAL_ERROR';
   const message = isBadJson ? 'Invalid JSON body' : 'Internal server error';
@@ -20,6 +28,9 @@ export function createApp() {
     const body: HealthResponse = { status: 'ok' };
     res.json(body);
   });
+  app.use('/api/auth', authRouter);
+  app.use('/api', predictionsRouter);
+  app.use('/api', matchesRouter);
 
   const webDist = resolve(dirname(fileURLToPath(import.meta.url)), '../../web/dist');
   if (existsSync(webDist)) {

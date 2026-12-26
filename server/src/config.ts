@@ -12,5 +12,5 @@ export const config = {
   adminEmail: required('ADMIN_EMAIL'),
   adminPassword: required('ADMIN_PASSWORD'),
   jwtSecret: required('JWT_SECRET'),
-  simIntervalMs: Math.min(3000, Number(process.env.SIM_INTERVAL_MS ?? 2500)),
+  simIntervalMs: Math.max(10, Math.min(3000, Number(process.env.SIM_INTERVAL_MS ?? 2500))),
 };

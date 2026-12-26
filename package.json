@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "npm run build -w shared && node --env-file-if-exists=.env.example --env-file-if-exists=.env scripts/dev.mjs",
     "start": "node --env-file-if-exists=.env.example --env-file-if-exists=.env server/dist/index.js",
-    "test": "vitest run",
+    "test": "node --env-file-if-exists=.env.example --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run",
     "typecheck": "npm run build -w shared && npm run typecheck --workspaces",
     "build": "npm run build --workspaces"
   },

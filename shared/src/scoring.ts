@@ -3,6 +3,7 @@ import type {
   Delivery,
   MatchState,
   Score,
+  SimState,
 } from './types.js';
 
 export const BALLS_PER_OVER = 6;
@@ -51,6 +52,7 @@ export interface InitialStateParams {
   bowlingTeam: string;
   battingOrder: string[];
   target?: number | null;
+  sim?: SimState;
 }
 
 export function createInitialState(params: InitialStateParams): MatchState {
@@ -77,6 +79,7 @@ export function createInitialState(params: InitialStateParams): MatchState {
     strikerBalls: 0,
     bowlerRuns: 0,
     bowlerWickets: 0,
+    sim: params.sim,
   };
 }
 

@@ -1,8 +1,10 @@
 # Status
-Done (Phase 1 Engine):
-- shared/src/types.ts: BallData, Delivery, MatchState, Score, Wicket, ExtraType, HealthResponse/ApiError.
-- shared/src/scoring.ts: pure apply(state, delivery), createInitialState, startNextInnings, getScore, formatOvers, formatRunRate, canBowl, createBallData; enforces extras/penalty, strike rotation, wicket/bowler rules, innings end.
-- shared/src/scoring.test.ts: required wide, no-ball, leg bye, run out, over-end strike, all out, target chase, 120 balls, overs/run rate, purity, and 1000 random balls recount.
-Verified: npm test (14 passed), npm run typecheck, npm run build. No server or DB code changed.
-Next: Phase 2 Simulator (transactional ball writer, advisory lock, GET matches, snapshot/balls).
-Known issues: Docker absent; local verification uses temporary Postgres 18 on 127.0.0.1:5433 via .env.
+Done:
+- Phase 3 Realtime: in-memory bus, ordered WS catch-up/gap-fill, heartbeat and slow-client handling.
+- Realtime integration checks pass, including the 10-second drop/reconnect, concurrent writes, gap-fill, and shared fan-out serialization checks.
+- 500-socket load check: 500/500 synced; commit-to-receive p50 14ms, p95 47ms, max 53ms.
+- Phase 4 Auth completed; `npm run typecheck` and the focused WebSocket integration suite pass.
+Next: Phase 5 Predictions.
+Known issues:
+- `npm test` has three failures in existing predictions tests (open-over expectation, duplicate ball seq, and unexpected 409); 31 other tests passed.
+- Docker is unavailable; local PostgreSQL is used for testing.
