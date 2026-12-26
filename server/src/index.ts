@@ -5,6 +5,7 @@ import { AdvisoryLock, advisoryKey } from './lock.js';
 import { Simulator } from './simulator.js';
 import { publishBall } from './bus.js';
 import { attachWs } from './ws.js';
+import { closeChatRateLimiter } from './chatRateLimit.js';
 
 const MATCH_ID = 'demo';
 
@@ -30,7 +31,9 @@ async function main(): Promise<void> {
     void wsHub.close().finally(() => server.close(() => {
       void lock.release()
         .catch((err) => console.error('lock release failed', err))
-        .finally(() => pool.end().finally(() => process.exit(0)));
+        .finally(() => closeChatRateLimiter()
+          .catch((err) => console.error('chat rate limiter close failed', err))
+          .finally(() => pool.end().finally(() => process.exit(0))));
     }));
   };
   process.on('SIGINT', shutdown);
