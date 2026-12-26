@@ -1,0 +1,23 @@
+{
+  "name": "krikbuzz",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run build -w shared && node --env-file-if-exists=.env.example --env-file-if-exists=.env scripts/dev.mjs",
+    "start": "node --env-file-if-exists=.env.example --env-file-if-exists=.env server/dist/index.js",
+    "test": "vitest run",
+    "typecheck": "npm run build -w shared && npm run typecheck --workspaces",
+    "build": "npm run build --workspaces"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}
