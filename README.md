@@ -94,6 +94,3 @@ server/   API, WebSocket hub, simulator, AI
 web/      React client
 docs/     specifications
 ```
-- [ ] Responsive, accessible UI
-- [ ] Deployment and smoke tests
-- [ ] Redis scaling, innings summary, PWA, push, voice
