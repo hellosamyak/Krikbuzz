@@ -62,7 +62,7 @@ matchesRouter.get('/matches/:id', async (req, res, next) => {
     res.json({
       match: toMatch(row),
       state,
-      openPrediction: openPredictionFor(state),
+      openPrediction: openPredictionFor(state, recent[0]?.data),
       lastSeq: Number(row.last_seq),
       recentBalls: recent.map((r) => r.data).reverse(),
     });

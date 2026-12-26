@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { requireAuth } from '../auth.js';
 import { pool } from '../db.js';
@@ -15,23 +16,35 @@ const predictionBody = z.object({
 export const predictionsRouter = Router();
 
 predictionsRouter.post('/matches/:id/predictions', requireAuth, async (req, res, next) => {
-  const client = await pool.connect();
+  let client: PoolClient | undefined;
+  let inTransaction = false;
   try {
     const { id } = idParam.parse(req.params);
     const input = predictionBody.parse(req.body);
+    client = await pool.connect();
     await client.query('BEGIN');
+    inTransaction = true;
     const { rows } = await client.query<MatchRow>(
       'SELECT id, title, team_a, team_b, status, last_seq, state FROM matches WHERE id = $1 FOR UPDATE',
       [id],
     );
     if (rows.length === 0) {
       await client.query('ROLLBACK');
+      inTransaction = false;
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Match not found' } });
       return;
     }
-    const open = openPredictionFor(currentState(rows[0]));
+    const { rows: lastBalls } = await client.query<{ innings: number; over_no: number }>(
+      'SELECT innings, over_no FROM balls WHERE match_id = $1 ORDER BY seq DESC LIMIT 1',
+      [id],
+    );
+    const lastBall = lastBalls[0]
+      ? { innings: lastBalls[0].innings, over: lastBalls[0].over_no }
+      : undefined;
+    const open = openPredictionFor(currentState(rows[0]), lastBall);
     if (input.innings !== open.innings || input.over !== open.over) {
       await client.query('ROLLBACK');
+      inTransaction = false;
       res.status(409).json({ error: { code: 'LOCKED', message: 'Prediction target is closed' } });
       return;
     }
@@ -42,6 +55,7 @@ predictionsRouter.post('/matches/:id/predictions', requireAuth, async (req, res,
       [id, req.user!.id, input.innings, input.over, input.bucket],
     );
     await client.query('COMMIT');
+    inTransaction = false;
     await publishLeaderboard(id);
     res.status(201).json({
       prediction: {
@@ -53,14 +67,20 @@ predictionsRouter.post('/matches/:id/predictions', requireAuth, async (req, res,
       },
     });
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client && inTransaction) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('prediction rollback failed', rollbackError);
+      }
+    }
     if (err && typeof err === 'object' && 'code' in err && err.code === '23505') {
       res.status(409).json({ error: { code: 'DUPLICATE', message: 'Prediction already submitted' } });
       return;
     }
     next(err);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 

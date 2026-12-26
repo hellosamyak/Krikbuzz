@@ -205,4 +205,19 @@ describe('ws hub', () => {
       b.close();
     }
   });
+
+  it('sends leaderboard events to match sockets', async () => {
+    stopSim();
+    const since = await lastSeq();
+    const client = listenFor(wsUrl(since));
+    const top = [{ rank: 1, userId: 'user-1', name: 'Fan', points: 10, correct: 1 }];
+    try {
+      await client.waitFor((raw) => JSON.parse(raw).type === 'synced');
+      bus.publish({ type: 'leaderboard', matchId: MATCH_ID, top });
+      const raw = await client.waitFor((message) => JSON.parse(message).type === 'leaderboard');
+      expect(JSON.parse(raw)).toEqual({ type: 'leaderboard', top });
+    } finally {
+      client.close();
+    }
+  });
 });

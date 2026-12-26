@@ -25,8 +25,14 @@ export function pointsFor(actual: Bucket, predicted: Bucket): 10 | 3 | 0 {
   return diff === 0 ? 10 : diff === 1 ? 3 : 0;
 }
 
-export function openPredictionFor(state: MatchState): { innings: number; over: number } {
-  const currentOver = Math.floor(state.legalBalls / 6) + 1;
+export function openPredictionFor(
+  state: MatchState,
+  lastBall?: Pick<BallData, 'innings' | 'over'>,
+): { innings: number; over: number } {
+  if (state.status !== 'live') return { innings: state.innings + 1, over: 1 };
+  const currentOver = lastBall?.innings === state.innings
+    ? lastBall.over
+    : Math.floor(state.legalBalls / 6) + 1;
   return currentOver >= 20
     ? { innings: state.innings + 1, over: 1 }
     : { innings: state.innings, over: currentOver + 1 };
