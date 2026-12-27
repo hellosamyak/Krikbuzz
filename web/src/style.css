@@ -147,10 +147,22 @@ a:focus-visible,
   min-height: 38px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 9px;
   color: var(--soft);
   font-size: 12px;
   font-weight: 600;
+}
+
+.demo-match-label {
+  margin-left: auto;
+  padding: 5px 8px;
+  border: 1px solid #3c5730;
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
 }
 
 .connection-dot {

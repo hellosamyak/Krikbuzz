@@ -1,0 +1,96 @@
+import { apply, createBallData, createInitialState } from '@krikbuzz/shared';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { BallFeed, Scoreboard, formatBallPosition } from './App';
+import { advanceMatchState } from './useMatchSocket';
+
+const battingOrder = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11'];
+
+describe('live match display', () => {
+  it('formats displayed ball positions with a zero-based over label', () => {
+    const state = createInitialState({
+      matchId: 'demo',
+      innings: 1,
+      battingTeam: 'Team A',
+      bowlingTeam: 'Team B',
+      battingOrder,
+    });
+    const delivery = {
+      runs: { bat: 0, extras: 0 },
+      extraType: null,
+      wicket: null,
+      legal: true,
+      bowler: 'B1',
+    } as const;
+    const ball = createBallData(state, apply(state, delivery), delivery, {
+      seq: 1,
+      commentary: 'dot ball',
+    });
+    const markup = renderToStaticMarkup(
+      <BallFeed balls={[ball, { ...ball, seq: 2, over: 2 }]} />,
+    );
+    const scoreboard = renderToStaticMarkup(
+      <Scoreboard state={state} balls={[ball]} teamA="Team A" teamB="Team B" />,
+    );
+
+    expect(markup).toContain('<span class="feed-over">0.1</span>');
+    expect(markup).toContain('<span class="feed-over">1.1</span>');
+    expect(scoreboard).toContain('aria-label="Dot ball, 0.1"');
+    expect(formatBallPosition({ over: 2, ball: 1 })).toBe('1.1');
+    expect(ball.over).toBe(1);
+  });
+
+  it('shows the incoming batter and current strike after a wicket', () => {
+    const before = createInitialState({
+      matchId: 'demo',
+      innings: 1,
+      battingTeam: 'Team A',
+      bowlingTeam: 'Team B',
+      battingOrder,
+    });
+    const delivery = {
+      runs: { bat: 0, extras: 0 },
+      extraType: null,
+      wicket: { kind: 'bowled', player: 'A1' },
+      legal: true,
+      bowler: 'B1',
+    } as const;
+    const after = advanceMatchState(before, createBallData(
+      before,
+      apply(before, delivery),
+      delivery,
+      { seq: 1, commentary: 'wicket' },
+    ));
+    const markup = renderToStaticMarkup(
+      <Scoreboard state={after} balls={[]} teamA="Team A" teamB="Team B" />,
+    );
+
+    expect(after.striker).toBe('A3');
+    expect(after.nonStriker).toBe('A2');
+    expect(markup).toContain('A3');
+    expect(markup).toContain('A2');
+    expect(markup).not.toContain('A1');
+  });
+
+  it('labels the innings by odd/even innings number', () => {
+    const firstInnings = createInitialState({
+      matchId: 'demo',
+      innings: 1,
+      battingTeam: 'Team A',
+      bowlingTeam: 'Team B',
+      battingOrder,
+    });
+    const secondInnings = {
+      ...firstInnings,
+      innings: 2,
+      battingTeam: 'Team B',
+    };
+
+    expect(renderToStaticMarkup(
+      <Scoreboard state={firstInnings} balls={[]} teamA="Team A" teamB="Team B" />,
+    )).toContain('1st innings');
+    expect(renderToStaticMarkup(
+      <Scoreboard state={secondInnings} balls={[]} teamA="Team A" teamB="Team B" />,
+    )).toContain('2nd innings');
+  });
+});

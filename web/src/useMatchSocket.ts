@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { apply } from '@krikbuzz/shared';
 import type { BallData, MatchState } from '@krikbuzz/shared';
 import type { ChatMessage } from './FanPanels';
 
@@ -40,6 +41,17 @@ type Action =
   | { type: 'error'; error: string }
   | { type: 'clear-error' };
 
+export function advanceMatchState(state: MatchState, ball: BallData): MatchState {
+  if (state.status !== 'live' || ball.innings !== state.innings) return state;
+  return apply(state, {
+    runs: ball.runs,
+    extraType: ball.extraType,
+    wicket: ball.wicket,
+    legal: ball.legal,
+    bowler: ball.bowler,
+  });
+}
+
 const initialState: MatchSocketState = {
   snapshot: null,
   balls: [],
@@ -76,8 +88,14 @@ function reducer(state: MatchSocketState, action: Action): MatchSocketState {
       };
     case 'ball': {
       if (action.ball.seq <= state.lastSeq) return state;
+      const matchState = state.snapshot && action.ball.seq === state.lastSeq + 1
+        ? advanceMatchState(state.snapshot.state, action.ball)
+        : undefined;
       return {
         ...state,
+        ...(state.snapshot && matchState
+          ? { snapshot: { ...state.snapshot, state: matchState } }
+          : {}),
         balls: [...state.balls, action.ball].slice(-200),
         lastSeq: action.ball.seq,
         announcement: announce(action.ball) || state.announcement,

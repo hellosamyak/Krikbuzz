@@ -53,7 +53,7 @@ function ballStyle(ball: BallData): string {
   return ball.runs.bat + ball.runs.extras === 0 ? 'dot' : 'runs';
 }
 
-function Scoreboard({
+export function Scoreboard({
   state,
   balls,
   teamA,
@@ -86,12 +86,15 @@ function Scoreboard({
   const battingTeam = innings % 2 === state.innings % 2
     ? state.battingTeam || teamA
     : state.battingTeam === teamA ? teamB : teamA;
+  const inningsLabel = innings % 2 === 1 ? '1st innings' : '2nd innings';
+  const striker = innings === state.innings ? state.striker : latest?.batter ?? state.striker;
+  const nonStriker = innings === state.innings ? state.nonStriker : latest?.nonStriker ?? state.nonStriker;
 
   return (
     <section className="scoreboard" aria-label="Match scoreboard">
       <div className="scoreboard-top">
         <div>
-          <p className="eyebrow">INNINGS {innings}</p>
+          <p className="eyebrow">{inningsLabel}</p>
           <h1>{battingTeam}</h1>
         </div>
         <div className="score-total" aria-label={`${runs} for ${wickets}`}>
@@ -109,8 +112,14 @@ function Scoreboard({
       <div className="score-details">
         <div className="player-list">
           <p className="eyebrow">AT THE CREASE</p>
-          <p><span className="player-mark">●</span> {latest?.batter ?? state.striker}</p>
-          <p><span className="player-mark">○</span> {latest?.nonStriker ?? state.nonStriker}</p>
+          {wickets >= 10 ? (
+            <p>All out</p>
+          ) : (
+            <>
+              <p><span className="player-mark">●</span> {striker}</p>
+              <p><span className="player-mark">○</span> {nonStriker}</p>
+            </>
+          )}
         </div>
         <div className="bowler">
           <p className="eyebrow">BOWLING</p>
@@ -127,7 +136,7 @@ function Scoreboard({
               <span
                 className={`over-ball ${ballStyle(ball)}`}
                 key={ball.seq}
-                aria-label={`${getBallLabel(ball)}, over ${ball.over}, ball ${ball.ball}`}
+                aria-label={`${getBallLabel(ball)}, ${formatBallPosition(ball)}`}
                 title={getBallLabel(ball)}
               >
                 {ball.wicket ? 'W' : ball.runs.bat === 4 ? '4' : ball.runs.bat === 6 ? '6' : ball.runs.bat + ball.runs.extras || '·'}
@@ -140,7 +149,7 @@ function Scoreboard({
   );
 }
 
-function BallFeed({ balls }: { balls: BallData[] }) {
+export function BallFeed({ balls }: { balls: BallData[] }) {
   if (balls.length === 0) {
     return <div className="empty-state">The first delivery will appear here.</div>;
   }
@@ -149,7 +158,7 @@ function BallFeed({ balls }: { balls: BallData[] }) {
     <ol className="feed-list">
       {[...balls].reverse().map((ball) => (
         <li className={`feed-item ${ballStyle(ball)}`} key={ball.seq}>
-          <span className="feed-over">{ball.over}.{ball.ball}</span>
+          <span className="feed-over">{formatBallPosition(ball)}</span>
           <span className="feed-marker" aria-hidden="true">
             {ball.wicket ? 'W' : ball.runs.bat === 4 ? '4' : ball.runs.bat === 6 ? '6' : ball.runs.bat + ball.runs.extras || '·'}
           </span>
@@ -162,6 +171,10 @@ function BallFeed({ balls }: { balls: BallData[] }) {
       ))}
     </ol>
   );
+}
+
+export function formatBallPosition(ball: Pick<BallData, 'over' | 'ball'>): string {
+  return `${ball.over - 1}.${ball.ball}`;
 }
 
 function LoadingPanel() {
@@ -259,6 +272,7 @@ export function App() {
         {connection === 'connecting' && 'Connecting to live match…'}
         {connection === 'reconnecting' && 'Reconnecting to live match…'}
         {connection === 'offline' && 'You’re offline · live updates paused'}
+        <span className="demo-match-label">Simulated demo match</span>
       </div>
 
       {sessionNotice && <p className="session-notice">{sessionNotice}</p>}
