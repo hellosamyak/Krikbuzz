@@ -13,6 +13,12 @@ export interface Bus {
   subscribe(matchId: string, handler: BusHandler): () => void;
 }
 
+export function subscriberCount(matchId: string): number {
+  return busMatchSubscriberCounts.get(matchId) ?? 0;
+}
+
+const busMatchSubscriberCounts = new Map<string, number>();
+
 class InMemoryBus implements Bus {
   private rooms = new Map<string, Set<BusHandler>>();
 
@@ -31,8 +37,10 @@ class InMemoryBus implements Bus {
       this.rooms.set(matchId, handlers);
     }
     handlers.add(handler);
+    busMatchSubscriberCounts.set(matchId, (busMatchSubscriberCounts.get(matchId) ?? 0) + 1);
     return () => {
       handlers.delete(handler);
+      busMatchSubscriberCounts.set(matchId, Math.max(0, (busMatchSubscriberCounts.get(matchId) ?? 1) - 1));
       if (handlers.size === 0) this.rooms.delete(matchId);
     };
   }

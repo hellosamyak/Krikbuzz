@@ -9,6 +9,8 @@ import { matchesRouter } from './routes/matches.js';
 import { predictionsRouter } from './routes/predictions.js';
 import { createChatRouter } from './routes/chat.js';
 import { llm, type LlmClient } from './llm.js';
+import { configureCommentaryClient } from './commentary.js';
+import { createAskRouter } from './routes/ask.js';
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ZodError) {
@@ -22,9 +24,14 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   res.status(isBadJson ? 400 : 500).json({ error: { code, message } });
 };
 
-export function createApp(options: { chatLlm?: LlmClient } = {}) {
+export function createApp(options: {
+  chatLlm?: LlmClient;
+  commentaryLlm?: LlmClient;
+  askLlm?: LlmClient;
+} = {}) {
   const app = express();
   app.use(express.json());
+  if (options.commentaryLlm) configureCommentaryClient(options.commentaryLlm);
 
   app.get('/api/health', (_req, res) => {
     const body: HealthResponse = { status: 'ok' };
@@ -33,6 +40,7 @@ export function createApp(options: { chatLlm?: LlmClient } = {}) {
   app.use('/api/auth', authRouter);
   app.use('/api', predictionsRouter);
   app.use('/api', matchesRouter);
+  app.use('/api', createAskRouter(options.askLlm ?? llm));
   app.use('/api', createChatRouter(options.chatLlm ?? llm));
 
   const webDist = resolve(dirname(fileURLToPath(import.meta.url)), '../../web/dist');

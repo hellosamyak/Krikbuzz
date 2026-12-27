@@ -4,6 +4,7 @@ import { pool } from './db.js';
 import { scoreOverIfEnded, publishLeaderboard } from './predictions.js';
 import { battingOrderFor, generateDelivery, initialSim, nextGameSim } from './script.js';
 import { currentState, type MatchRow } from './state.js';
+import { enqueueCommentary } from './commentary.js';
 
 export type PublishBall = (ball: BallData) => void;
 
@@ -47,7 +48,7 @@ export async function writeBall(matchId: string, publish?: PublishBall): Promise
     await client.query(
       `INSERT INTO balls (match_id, seq, innings, over_no, ball_no, data, commentary, commentary_source)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [matchId, seq, ball.innings, ball.over, ball.ball, JSON.stringify(ball), commentary, 'sim'],
+      [matchId, seq, ball.innings, ball.over, ball.ball, JSON.stringify(ball), commentary, 'template'],
     );
     await client.query(
       'UPDATE matches SET last_seq = $1, state = $2 WHERE id = $3',
@@ -64,6 +65,7 @@ export async function writeBall(matchId: string, publish?: PublishBall): Promise
   }
 
   publish?.(result.ball);
+  enqueueCommentary(matchId, result.ball);
   if (scored) await publishLeaderboard(matchId);
   return result;
 }

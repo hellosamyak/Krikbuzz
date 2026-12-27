@@ -4,6 +4,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { bus, eventToMessage, type BusEvent } from './bus.js';
 import { readBallsSince } from './balls.js';
+import { setMatchConnected } from './commentary.js';
 
 const querySchema = z.object({
   matchId: z.string().min(1).max(100),
@@ -109,6 +110,7 @@ export function attachWs(server: Server) {
     };
     states.set(ws, state);
     subscribeRoom(matchId);
+    setMatchConnected(matchId, true);
 
     ws.on('pong', () => {
       state.alive = true;
@@ -118,6 +120,7 @@ export function attachWs(server: Server) {
     });
     ws.on('close', () => {
       states.delete(ws);
+      setMatchConnected(matchId, false);
       leaveRoom(matchId);
     });
 

@@ -32,6 +32,12 @@ CREATE TABLE IF NOT EXISTS balls (
 
 CREATE INDEX IF NOT EXISTS balls_match_innings_idx ON balls (match_id, innings);
 
+CREATE TABLE IF NOT EXISTS commentary_cache (
+  cache_key text PRIMARY KEY,
+  line text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS predictions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   match_id text NOT NULL REFERENCES matches(id),
