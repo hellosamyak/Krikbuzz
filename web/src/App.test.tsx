@@ -1,7 +1,14 @@
 import { apply, createBallData, createInitialState } from '@krikbuzz/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { BallFeed, InningsSummary, Scoreboard, formatBallPosition } from './App';
+import {
+  BallFeed,
+  InningsSummary,
+  MatchDetails,
+  OverStrip,
+  Scoreboard,
+  formatBallPosition,
+} from './App';
 import { advanceMatchState } from './useMatchSocket';
 
 const battingOrder = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11'];
@@ -32,12 +39,41 @@ describe('live match display', () => {
     const scoreboard = renderToStaticMarkup(
       <Scoreboard state={state} balls={[ball]} teamA="Team A" teamB="Team B" />,
     );
+    const overStrip = renderToStaticMarkup(<OverStrip state={state} balls={[ball]} />);
 
     expect(markup).toContain('<span class="feed-over">0.1</span>');
     expect(markup).toContain('<span class="feed-over">1.1</span>');
-    expect(scoreboard).toContain('aria-label="Dot ball, 0.1"');
+    expect(overStrip).toContain('aria-label="Dot ball, 0.1"');
+    expect(scoreboard).toContain('aria-label="over 1: 0 runs"');
+    expect(scoreboard).toContain('class="score-run-tile"');
+    expect(scoreboard).not.toContain('Target');
     expect(formatBallPosition({ over: 2, ball: 1 })).toBe('1.1');
     expect(ball.over).toBe(1);
+  });
+
+  it('keeps illegal deliveries as extra over-strip squares without consuming legal slots', () => {
+    const state = createInitialState({
+      matchId: 'demo',
+      innings: 1,
+      battingTeam: 'Team A',
+      bowlingTeam: 'Team B',
+      battingOrder,
+    });
+    const wide = {
+      runs: { bat: 0, extras: 1 },
+      extraType: 'wide',
+      wicket: null,
+      legal: false,
+      bowler: 'B1',
+    } as const;
+    const ball = createBallData(state, apply(state, wide), wide, {
+      seq: 1,
+      commentary: 'wide',
+    });
+    const markup = renderToStaticMarkup(<OverStrip state={state} balls={[ball]} />);
+
+    expect(markup).toContain('class="over-ball runs extra"');
+    expect(markup.match(/aria-label="Legal ball remaining"/g)).toHaveLength(6);
   });
 
   it('shows the incoming batter and current strike after a wicket', () => {
@@ -62,7 +98,7 @@ describe('live match display', () => {
       { seq: 1, commentary: 'wicket' },
     ));
     const markup = renderToStaticMarkup(
-      <Scoreboard state={after} balls={[]} teamA="Team A" teamB="Team B" />,
+      <MatchDetails state={after} />,
     );
 
     expect(after.striker).toBe('A3');
@@ -89,9 +125,17 @@ describe('live match display', () => {
     expect(renderToStaticMarkup(
       <Scoreboard state={firstInnings} balls={[]} teamA="Team A" teamB="Team B" />,
     )).toContain('1st innings');
-    expect(renderToStaticMarkup(
+    const secondInningsMarkup = renderToStaticMarkup(
       <Scoreboard state={secondInnings} balls={[]} teamA="Team A" teamB="Team B" />,
-    )).toContain('2nd innings');
+    );
+    expect(secondInningsMarkup).toContain('2nd innings');
+    expect(secondInningsMarkup).toContain('Chase target unavailable');
+    const thirdInnings = { ...firstInnings, innings: 3 };
+    const thirdInningsMarkup = renderToStaticMarkup(
+      <Scoreboard state={thirdInnings} balls={[]} teamA="Team A" teamB="Team B" />,
+    );
+    expect(thirdInningsMarkup).toContain('Batting first');
+    expect(thirdInningsMarkup).not.toContain('Chase target unavailable');
   });
 
   it('renders innings summary highlights in Live', () => {

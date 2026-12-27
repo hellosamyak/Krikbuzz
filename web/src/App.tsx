@@ -53,6 +53,16 @@ function ballStyle(ball: BallData): string {
   return ball.runs.bat + ball.runs.extras === 0 ? 'dot' : 'runs';
 }
 
+function getOverTotals(balls: BallData[], innings: number): Array<{ over: number; runs: number }> {
+  const totals = new Map<number, number>();
+  for (const ball of balls) {
+    if (ball.innings === innings) {
+      totals.set(ball.over, (totals.get(ball.over) ?? 0) + ball.runs.bat + ball.runs.extras);
+    }
+  }
+  return [...totals].map(([over, runs]) => ({ over, runs })).sort((a, b) => a.over - b.over);
+}
+
 export function Scoreboard({
   state,
   balls,
@@ -65,86 +75,156 @@ export function Scoreboard({
   teamB: string;
 }) {
   const latest = balls[balls.length - 1];
-  const innings = latest?.innings ?? state.innings;
-  const legalBalls = latest
-    ? Number(latest.score.overs.split('.')[0]) * 6 + Number(latest.score.overs.split('.')[1] ?? 0)
-    : state.legalBalls;
-  const runs = latest?.score.runs ?? state.runs;
-  const wickets = latest?.score.wickets ?? state.wickets;
-  const overs = latest?.score.overs ?? formatOvers(state.legalBalls);
-  const runRate = latest?.score.runRate
-    ?? (legalBalls ? (runs * 6) / legalBalls : 0);
-  const target = latest?.score.target ?? state.target;
+  const innings = state.innings;
+  const legalBalls = state.legalBalls;
+  const runs = state.runs;
+  const wickets = state.wickets;
+  const overs = formatOvers(legalBalls);
+  const runRate = legalBalls ? (runs * 6) / legalBalls : 0;
+  const target = state.target;
   const ballsRemaining = Math.max(0, 120 - legalBalls);
   const runsNeeded = target === null ? null : Math.max(0, target - runs);
   const requiredRate = runsNeeded === null || ballsRemaining === 0
     ? null
     : (runsNeeded * 6) / ballsRemaining;
-  const currentOver = latest
-    ? balls.filter((ball) => ball.innings === latest.innings && ball.over === latest.over)
-    : [];
   const battingTeam = innings % 2 === state.innings % 2
     ? state.battingTeam || teamA
     : state.battingTeam === teamA ? teamB : teamA;
   const inningsLabel = innings % 2 === 1 ? '1st innings' : '2nd innings';
-  const striker = innings === state.innings ? state.striker : latest?.batter ?? state.striker;
-  const nonStriker = innings === state.innings ? state.nonStriker : latest?.nonStriker ?? state.nonStriker;
+  const overTotals = getOverTotals(balls, innings);
+  const currentOver = Math.floor(legalBalls / 6) + 1;
+  const maximumOverRuns = Math.max(1, ...overTotals.map((over) => over.runs));
+  const chartDescription = overTotals.length
+    ? overTotals.map(({ over, runs }) => `over ${over}: ${runs} runs`).join(', ')
+    : 'Over-by-over scoring is unavailable because no deliveries have been received.';
+  const isChase = innings % 2 === 0;
+  const chaseDetails = isChase && target !== null;
 
   return (
     <section className="scoreboard" aria-label="Match scoreboard">
-      <div className="scoreboard-top">
-        <div>
-          <p className="eyebrow">{inningsLabel}</p>
-          <h1>{battingTeam}</h1>
+      <div className="scoreboard-content">
+        <div className="scoreboard-summary">
+          <div className="scoreboard-heading">
+            <h1>{battingTeam}</h1>
+            <span>{inningsLabel}</span>
+          </div>
+          <p className="sr-only">{teamA} versus {teamB}</p>
+          <div className="score-reading">
+            <span className="sr-only">{runs} runs for {wickets} wickets</span>
+            <span aria-hidden="true" className="score-run-tiles">
+              {String(runs).split('').map((digit, index) => (
+                <span className="score-run-tile" key={`${digit}-${index}`}>{digit}</span>
+              ))}
+            </span>
+            <span aria-hidden="true" className="score-wicket-tile">/{wickets}</span>
+            <span className="score-overs"><strong>{overs}</strong><span>overs</span></span>
+          </div>
+          <div className="score-metrics">
+            <span>Run rate <strong>{runRate.toFixed(2)}</strong></span>
+            {chaseDetails && (
+              <>
+                <span>Target <strong>{target}</strong></span>
+                <span>Required <strong>{requiredRate === null ? '—' : requiredRate.toFixed(2)}</strong></span>
+              </>
+            )}
+            {isChase && target === null && <span>Chase target unavailable</span>}
+            {!isChase && <span>Batting first</span>}
+          </div>
         </div>
-        <div className="score-total" aria-label={`${runs} for ${wickets}`}>
-          <strong>{runs}<span>/{wickets}</span></strong>
-          <span className="overs">({overs} ov)</span>
-        </div>
-      </div>
-
-      <div className="score-metrics">
-        <div><span>CRR</span><strong>{runRate.toFixed(2)}</strong></div>
-        <div><span>TARGET</span><strong>{target ?? '—'}</strong></div>
-        <div><span>REQUIRED</span><strong>{requiredRate === null ? '—' : requiredRate.toFixed(2)}</strong></div>
-      </div>
-
-      <div className="score-details">
-        <div className="player-list">
-          <p className="eyebrow">AT THE CREASE</p>
-          {wickets >= 10 ? (
-            <p>All out</p>
-          ) : (
-            <>
-              <p><span className="player-mark">●</span> {striker}</p>
-              <p><span className="player-mark">○</span> {nonStriker}</p>
-            </>
+        <div className="over-chart">
+          <h2>Runs in each over</h2>
+          <div
+            aria-label={chartDescription}
+            className="over-chart-bars"
+            role="img"
+          >
+            {overTotals.length === 0 ? (
+              <span className="chart-empty">Over scoring unavailable</span>
+            ) : overTotals.map(({ over, runs: overRuns }) => (
+              <div className="over-chart-column" key={over}>
+                <span className="over-chart-value">{overRuns}</span>
+                <span
+                  className={`over-chart-bar ${over === currentOver ? 'current' : ''}`}
+                  style={{ height: `${Math.max(4, (overRuns / maximumOverRuns) * 100)}%` }}
+                />
+                <span className="over-chart-label">{over}</span>
+              </div>
+            ))}
+          </div>
+          {overTotals.length > 0 && (
+            <p className="chart-caption">
+              Overs {overTotals[0].over} to {overTotals[overTotals.length - 1].over}
+              {overTotals[0].over > 1
+                ? ' shown; earlier overs are unavailable.'
+                : overTotals.some((over) => over.over === currentOver)
+                  ? '. The outlined bar is in play.'
+                  : `. Current over ${currentOver} has no delivery data yet.`}
+            </p>
           )}
         </div>
-        <div className="bowler">
-          <p className="eyebrow">BOWLING</p>
-          <p>{latest?.bowler ?? state.bowler}</p>
-        </div>
       </div>
+    </section>
+  );
+}
 
-      <div className="this-over">
-        <span className="eyebrow">THIS OVER</span>
-        <div className="over-balls" aria-label="This over" role="group">
-          {currentOver.length === 0
-            ? <span className="muted">Waiting for first ball</span>
-            : currentOver.map((ball) => (
-              <span
-                className={`over-ball ${ballStyle(ball)}`}
-                key={ball.seq}
-                aria-label={`${getBallLabel(ball)}, ${formatBallPosition(ball)}`}
-                title={getBallLabel(ball)}
-              >
-                {ball.wicket ? 'W' : ball.runs.bat === 4 ? '4' : ball.runs.bat === 6 ? '6' : ball.runs.bat + ball.runs.extras || '·'}
-              </span>
-            ))}
-        </div>
+export function MatchDetails({ state }: { state: MatchState }) {
+  return (
+    <section aria-label="Players at the crease" className="match-details">
+      <div className="player-list">
+        <h2>At the crease</h2>
+        {state.wickets >= 10 ? (
+          <p>All out</p>
+        ) : (
+          <>
+            <p><strong>{state.striker} *</strong></p>
+            <p>{state.nonStriker}</p>
+          </>
+        )}
       </div>
-      <p className="matchup">{teamA}<span>v</span>{teamB}</p>
+      <div className="bowler">
+        <h2>Bowling</h2>
+        <p>{state.bowler}</p>
+      </div>
+    </section>
+  );
+}
+
+export function OverStrip({ state, balls }: { state: MatchState; balls: BallData[] }) {
+  const innings = state.innings;
+  const over = Math.floor(state.legalBalls / 6) + 1;
+  const deliveries = balls.filter((ball) => ball.innings === innings && ball.over === over);
+  const remainingLegalBalls = Math.max(0, 6 - deliveries.filter((ball) => ball.legal).length);
+
+  return (
+    <section aria-label={`Over ${over}`} className="this-over">
+      <h2>Over {over}</h2>
+      <div className="over-balls">
+        {deliveries.map((ball) => {
+          const label = ball.wicket
+            ? 'W'
+            : ball.runs.bat === 4 ? '4'
+              : ball.runs.bat === 6 ? '6'
+                : String(ball.runs.bat + ball.runs.extras);
+          const extra = ball.extraType ? `, ${ball.extraType}` : '';
+          return (
+            <span
+              aria-label={`${getBallLabel(ball)}${extra}, ${formatBallPosition(ball)}`}
+              className={`over-ball ${ballStyle(ball)}${ball.legal ? '' : ' extra'}`}
+              key={ball.seq}
+              title={`${getBallLabel(ball)}${extra}`}
+            >
+              {label}
+            </span>
+          );
+        })}
+        {Array.from({ length: remainingLegalBalls }, (_, index) => (
+          <span
+            aria-label="Legal ball remaining"
+            className="over-ball remaining"
+            key={`remaining-${index}`}
+          />
+        ))}
+      </div>
     </section>
   );
 }
@@ -160,7 +240,7 @@ export function BallFeed({ balls }: { balls: BallData[] }) {
         <li className={`feed-item ${ballStyle(ball)}`} key={ball.seq}>
           <span className="feed-over">{formatBallPosition(ball)}</span>
           <span className="feed-marker" aria-hidden="true">
-            {ball.wicket ? 'W' : ball.runs.bat === 4 ? '4' : ball.runs.bat === 6 ? '6' : ball.runs.bat + ball.runs.extras || '·'}
+            {ball.wicket ? 'Out' : ball.runs.bat === 4 ? '4' : ball.runs.bat === 6 ? '6' : ball.runs.bat + ball.runs.extras || '0'}
           </span>
           <span className="feed-copy">
             <strong>{ball.commentary || getBallLabel(ball)}</strong>
@@ -278,11 +358,17 @@ export function App() {
     <div className="app-shell">
       <header className="site-header">
         <a className="brand" href="/" aria-label="Krikbuzz Live home">
-          <span className="brand-mark">K</span>
-          <span>KRIKBUZZ<span className="brand-light"> LIVE</span></span>
+          <span>Krikbuzz</span>
         </a>
+        <div className={`connection-banner ${connection}`}>
+          <span className="connection-dot" aria-hidden="true" />
+          {connection === 'connected' && 'Live · connected'}
+          {connection === 'connecting' && 'Connecting to live match…'}
+          {connection === 'reconnecting' && 'Reconnecting to live match…'}
+          {connection === 'offline' && 'You’re offline · live updates paused'}
+          <span className="demo-match-label">Simulated demo match</span>
+        </div>
         <div className="header-actions">
-          <span className="header-match">MATCH CENTRE <span>·</span> DEMO</span>
           {session ? (
             <>
               <span className="signed-in-name">Hi, {session.user.name}</span>
@@ -294,15 +380,6 @@ export function App() {
           )}
         </div>
       </header>
-
-      <div className={`connection-banner ${connection}`}>
-        <span className="connection-dot" aria-hidden="true" />
-        {connection === 'connected' && 'Live · connected'}
-        {connection === 'connecting' && 'Connecting to live match…'}
-        {connection === 'reconnecting' && 'Reconnecting to live match…'}
-        {connection === 'offline' && 'You’re offline · live updates paused'}
-        <span className="demo-match-label">Simulated demo match</span>
-      </div>
 
       {sessionNotice && <p className="session-notice">{sessionNotice}</p>}
       {authOpen && (
@@ -386,26 +463,35 @@ export function App() {
           </section>
         ) : snapshot ? (
           <div className="live-layout">
+            <Scoreboard
+              balls={balls}
+              state={snapshot.state}
+              teamA={snapshot.match.teamA}
+              teamB={snapshot.match.teamB}
+            />
             <div className="live-primary">
-              <Scoreboard
-                balls={balls}
-                state={snapshot.state}
-                teamA={snapshot.match.teamA}
-                teamB={snapshot.match.teamB}
-              />
+              <section className="panel feed-panel" aria-label="Ball-by-ball feed">
+                <div className="panel-heading">
+                  <h2>Ball by ball</h2>
+                  <span className="feed-count">{balls.length} {balls.length === 1 ? 'ball' : 'balls'}</span>
+                </div>
+                {error && <p className="inline-error" role="alert">{error}</p>}
+                <BallFeed balls={balls} />
+              </section>
               <InningsSummary summaries={summaries} />
             </div>
-            <section className="panel feed-panel" aria-label="Ball-by-ball feed">
-              <div className="panel-heading">
-                <div>
-                  <p className="eyebrow">THE ACTION</p>
-                  <h2>Ball by ball</h2>
-                </div>
-                <span className="feed-count">{balls.length} {balls.length === 1 ? 'BALL' : 'BALLS'}</span>
+            <aside className="live-sidebar" aria-label="Live match details">
+              <MatchDetails state={snapshot.state} />
+              <OverStrip balls={balls} state={snapshot.state} />
+              <div className="live-prediction">
+                <PredictPanel
+                  compactTarget
+                  onRequestAuth={() => openAuth('login')}
+                  session={session}
+                  target={predictionTarget(snapshot.state, balls)}
+                />
               </div>
-              {error && <p className="inline-error" role="alert">{error}</p>}
-              <BallFeed balls={balls} />
-            </section>
+            </aside>
           </div>
         ) : null}
       </main>

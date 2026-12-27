@@ -258,10 +258,12 @@ export function PredictPanel({
   session,
   target,
   onRequestAuth,
+  compactTarget = false,
 }: {
   session: FanSession | null;
   target: PredictionTarget | null;
   onRequestAuth: () => void;
+  compactTarget?: boolean;
 }) {
   const [bucket, setBucket] = useState<PredictionBucket>('6-10');
   const [busy, setBusy] = useState(false);
@@ -316,7 +318,9 @@ export function PredictPanel({
         <p className="empty-state">A prediction window will appear when match data is available.</p>
       ) : (
         <>
-          <p className="prediction-target">Runs in innings {target.innings}, over {target.over}?</p>
+          <p className="prediction-target">
+            {compactTarget ? `Runs in over ${target.over}?` : `Runs in innings ${target.innings}, over ${target.over}?`}
+          </p>
           {!session ? (
             <div className="auth-prompt">
               <p className="empty-state">Sign in to submit a prediction. Guests can follow the live match.</p>
