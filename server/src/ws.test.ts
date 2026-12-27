@@ -11,10 +11,11 @@ import { attachWs } from './ws.js';
 import { writeBall } from './writer.js';
 
 const MATCH_ID = `test-ws-${process.pid}-${Date.now()}`;
-let server: Server;
-let wsHub: { close(): Promise<void> };
+let server: Server | undefined;
+let wsHub: { close(): Promise<void> } | undefined;
 let wsBase: string;
 let sim: Simulator | null = null;
+let dbInitialized = false;
 
 async function lastSeq(): Promise<number> {
   const { rows } = await pool.query<{ last_seq: string }>(
@@ -28,9 +29,10 @@ function wsUrl(since?: number): string {
   return `${wsBase}/ws?${query}`;
 }
 
-function stopSim(): void {
-  sim?.stop();
-  sim = null;
+async function stopSim(): Promise<void> {
+  const activeSim = sim;
+  await activeSim?.stop();
+  if (sim === activeSim) sim = null;
 }
 
 async function collect(url: string, durationMs: number) {
@@ -90,6 +92,7 @@ function assertContiguous(seqs: number[], startSeq: number): void {
 
 beforeAll(async () => {
   await initDb();
+  dbInitialized = true;
   await pool.query(
     `INSERT INTO matches (id, title, team_a, team_b, status, last_seq, state)
      VALUES ($1, 'WS Test Match', 'Northern Falcons', 'Coastal Titans', 'live', 0, '{}'::jsonb)
@@ -97,20 +100,26 @@ beforeAll(async () => {
     [MATCH_ID],
   );
   await pool.query('DELETE FROM balls WHERE match_id = $1', [MATCH_ID]);
-  server = createApp().listen(0);
-  await new Promise<void>((resolve) => server.once('listening', resolve));
-  wsHub = attachWs(server);
-  wsBase = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const listeningServer = createApp().listen(0);
+  server = listeningServer;
+  await new Promise<void>((resolve) => listeningServer.once('listening', resolve));
+  wsHub = attachWs(listeningServer);
+  wsBase = `ws://127.0.0.1:${(listeningServer.address() as AddressInfo).port}`;
 });
 
 afterAll(async () => {
-  stopSim();
-  await wsHub.close();
-  await new Promise<void>((resolve, reject) => {
-    server.close((err) => (err ? reject(err) : resolve()));
-  });
-  await pool.query('DELETE FROM balls WHERE match_id = $1', [MATCH_ID]);
-  await pool.query('DELETE FROM matches WHERE id = $1', [MATCH_ID]);
+  await stopSim();
+  await wsHub?.close();
+  const activeServer = server;
+  if (activeServer?.listening) {
+    await new Promise<void>((resolve, reject) => {
+      activeServer.close((err) => (err ? reject(err) : resolve()));
+    });
+  }
+  if (dbInitialized) {
+    await pool.query('DELETE FROM balls WHERE match_id = $1', [MATCH_ID]);
+    await pool.query('DELETE FROM matches WHERE id = $1', [MATCH_ID]);
+  }
   await pool.end();
 });
 
@@ -122,7 +131,7 @@ describe('ws hub', () => {
     await new Promise((resolve) => setTimeout(resolve, 10_000));
     const since = first.balls[first.balls.length - 1].seq;
     const second = await collect(wsUrl(since), 400);
-    stopSim();
+    await stopSim();
 
     expect(first.synced).toHaveLength(1);
     expect(second.synced).toHaveLength(1);
@@ -145,7 +154,7 @@ describe('ws hub', () => {
     const current = await lastSeq();
     const since = Math.max(0, current - 2);
     const result = await collect(wsUrl(since), 400);
-    stopSim();
+    await stopSim();
 
     expect(result.synced).toHaveLength(1);
     expect(result.synced[0].lastSeq).toBeGreaterThanOrEqual(since);
@@ -158,7 +167,7 @@ describe('ws hub', () => {
   });
 
   it('fills gaps from the DB when a live ball arrives ahead of lastSent', async () => {
-    stopSim();
+    await stopSim();
     const since = await lastSeq();
     const client = listenFor(wsUrl(since));
     try {
@@ -182,7 +191,7 @@ describe('ws hub', () => {
   });
 
   it('stringifies once per live event for all sockets in the room', async () => {
-    stopSim();
+    await stopSim();
     const since = await lastSeq();
     const a = listenFor(wsUrl(since));
     const b = listenFor(wsUrl(since));
@@ -207,7 +216,7 @@ describe('ws hub', () => {
   });
 
   it('sends leaderboard events to match sockets', async () => {
-    stopSim();
+    await stopSim();
     const since = await lastSeq();
     const client = listenFor(wsUrl(since));
     const top = [{ rank: 1, userId: 'user-1', name: 'Fan', points: 10, correct: 1 }];

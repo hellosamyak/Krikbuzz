@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import type { BallData, MatchState } from '@krikbuzz/shared';
+import type { ChatMessage } from './FanPanels';
 
 interface MatchSnapshot {
   match: {
@@ -24,6 +25,8 @@ interface MatchSocketState {
   connection: ConnectionStatus;
   announcement: string;
   lastSeq: number;
+  chatMessages: ChatMessage[];
+  leaderboardVersion: number;
 }
 
 type Action =
@@ -32,6 +35,8 @@ type Action =
   | { type: 'ball'; ball: BallData }
   | { type: 'commentary'; ballSeq: number; text: string }
   | { type: 'connection'; connection: ConnectionStatus }
+  | { type: 'chat'; message: ChatMessage }
+  | { type: 'leaderboard' }
   | { type: 'error'; error: string }
   | { type: 'clear-error' };
 
@@ -43,6 +48,8 @@ const initialState: MatchSocketState = {
   connection: 'connecting',
   announcement: '',
   lastSeq: 0,
+  chatMessages: [],
+  leaderboardVersion: 0,
 };
 
 function announce(ball: BallData): string {
@@ -85,6 +92,12 @@ function reducer(state: MatchSocketState, action: Action): MatchSocketState {
       };
     case 'connection':
       return { ...state, connection: action.connection };
+    case 'chat': {
+      if (state.chatMessages.some((message) => message.id === action.message.id)) return state;
+      return { ...state, chatMessages: [...state.chatMessages, action.message].slice(-50) };
+    }
+    case 'leaderboard':
+      return { ...state, leaderboardVersion: state.leaderboardVersion + 1 };
     case 'error':
       return { ...state, error: action.error, loading: false };
     case 'clear-error':
@@ -98,6 +111,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isChatMessage(value: unknown): value is ChatMessage {
+  return isRecord(value)
+    && typeof value.id === 'string'
+    && typeof value.name === 'string'
+    && typeof value.text === 'string'
+    && typeof value.at === 'string';
 }
 
 function isBallData(value: unknown): value is BallData {
@@ -244,6 +265,10 @@ export function useMatchSocket(matchId: string) {
         } else if (message.type === 'commentary'
           && isNumber(message.ballSeq) && typeof message.text === 'string') {
           dispatch({ type: 'commentary', ballSeq: message.ballSeq, text: message.text });
+        } else if (message.type === 'chat' && isChatMessage(message)) {
+          dispatch({ type: 'chat', message });
+        } else if (message.type === 'leaderboard') {
+          dispatch({ type: 'leaderboard' });
         } else if (message.type === 'synced' && isNumber(message.lastSeq)) {
           lastSeqRef.current = Math.max(lastSeqRef.current, message.lastSeq);
           attempts = 0;

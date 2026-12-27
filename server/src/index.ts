@@ -27,14 +27,15 @@ async function main(): Promise<void> {
   }
 
   const shutdown = () => {
-    sim?.stop();
-    void wsHub.close().finally(() => server.close(() => {
-      void lock.release()
-        .catch((err) => console.error('lock release failed', err))
-        .finally(() => closeChatRateLimiter()
-          .catch((err) => console.error('chat rate limiter close failed', err))
-          .finally(() => pool.end().finally(() => process.exit(0))));
-    }));
+    void (sim?.stop() ?? Promise.resolve()).then(() => {
+      void wsHub.close().finally(() => server.close(() => {
+        void lock.release()
+          .catch((err) => console.error('lock release failed', err))
+          .finally(() => closeChatRateLimiter()
+            .catch((err) => console.error('chat rate limiter close failed', err))
+            .finally(() => pool.end().finally(() => process.exit(0))));
+      }));
+    });
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);

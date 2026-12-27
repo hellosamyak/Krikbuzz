@@ -1,12 +1,41 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { BallData, MatchState } from '@krikbuzz/shared';
+import {
+  AskPanel,
+  AuthPanel,
+  ChatPanel,
+  PredictPanel,
+  RanksPanel,
+  clearFanSession,
+  persistFanSession,
+  restoreFanSession,
+  type AuthMode,
+  type FanSession,
+} from './FanPanels';
 import { useMatchSocket } from './useMatchSocket';
 
 const tabs = ['Live', 'Predict', 'Ranks', 'Chat', 'Ask'] as const;
 type Tab = (typeof tabs)[number];
 
+interface PredictionTarget {
+  innings: number;
+  over: number;
+}
+
 function formatOvers(legalBalls: number): string {
   return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
+}
+
+function predictionTarget(state: MatchState, balls: BallData[]): PredictionTarget {
+  if (state.status !== 'live') return { innings: state.innings + 1, over: 1 };
+  const latest = balls[balls.length - 1];
+  const innings = latest?.innings ?? state.innings;
+  const currentOver = latest?.innings === innings
+    ? latest.over
+    : Math.floor(state.legalBalls / 6);
+  return currentOver >= 20
+    ? { innings: innings + 1, over: 1 }
+    : { innings, over: currentOver + 1 };
 }
 
 function getBallLabel(ball: BallData): string {
@@ -91,7 +120,7 @@ function Scoreboard({
 
       <div className="this-over">
         <span className="eyebrow">THIS OVER</span>
-        <div className="over-balls" aria-label="This over">
+        <div className="over-balls" aria-label="This over" role="group">
           {currentOver.length === 0
             ? <span className="muted">Waiting for first ball</span>
             : currentOver.map((ball) => (
@@ -137,7 +166,8 @@ function BallFeed({ balls }: { balls: BallData[] }) {
 
 function LoadingPanel() {
   return (
-    <div className="loading-panel" aria-label="Loading match">
+    <div aria-busy="true" aria-label="Loading match" className="loading-panel" role="group">
+      <span className="sr-only">Loading live match details.</span>
       <span className="skeleton skeleton-title" />
       <span className="skeleton skeleton-score" />
       <span className="skeleton skeleton-row" />
@@ -146,25 +176,14 @@ function LoadingPanel() {
   );
 }
 
-function TabPlaceholder({ tab }: { tab: Exclude<Tab, 'Live'> }) {
-  const descriptions: Record<Exclude<Tab, 'Live'>, string> = {
-    Predict: 'Predictions will be available here.',
-    Ranks: 'The leaderboard will be available here.',
-    Chat: 'Match chat will be available here.',
-    Ask: 'Ask about the match here.',
-  };
-  return (
-    <section className="panel placeholder-panel" aria-label={tab}>
-      <p className="eyebrow">KRIKBUZZ LIVE</p>
-      <h2>{tab}</h2>
-      <p className="empty-state">{descriptions[tab]}</p>
-    </section>
-  );
-}
-
 export function App() {
   const [activeTab, setActiveTab] = useState<Tab>('Live');
+  const [session, setSession] = useState<FanSession | null>(restoreFanSession);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<AuthMode>('login');
+  const [sessionNotice, setSessionNotice] = useState('');
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const authTriggerRef = useRef<HTMLButtonElement | null>(null);
   const {
     snapshot,
     balls,
@@ -172,8 +191,33 @@ export function App() {
     error,
     connection,
     announcement,
+    chatMessages,
+    leaderboardVersion,
     retry,
   } = useMatchSocket('demo');
+
+  function openAuth(mode: AuthMode = 'login') {
+    setAuthMode(mode);
+    setAuthOpen(true);
+  }
+
+  function handleAuthenticated(nextSession: FanSession) {
+    setSession(nextSession);
+    setSessionNotice(persistFanSession(nextSession) ?? '');
+    setAuthOpen(false);
+    window.requestAnimationFrame(() => authTriggerRef.current?.focus());
+  }
+
+  function signOut() {
+    setSession(null);
+    setSessionNotice(clearFanSession() ?? '');
+    window.requestAnimationFrame(() => authTriggerRef.current?.focus());
+  }
+
+  function closeAuth() {
+    setAuthOpen(false);
+    window.requestAnimationFrame(() => authTriggerRef.current?.focus());
+  }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let nextIndex: number | undefined;
@@ -195,10 +239,21 @@ export function App() {
           <span className="brand-mark">K</span>
           <span>KRIKBUZZ<span className="brand-light"> LIVE</span></span>
         </a>
-        <span className="header-match">MATCH CENTRE <span>·</span> DEMO</span>
+        <div className="header-actions">
+          <span className="header-match">MATCH CENTRE <span>·</span> DEMO</span>
+          {session ? (
+            <>
+              <span className="signed-in-name">Hi, {session.user.name}</span>
+              <button className="header-button" onClick={() => openAuth('login')} ref={authTriggerRef} type="button">Account</button>
+              <button className="header-button" onClick={signOut} type="button">Sign out</button>
+            </>
+          ) : (
+            <button className="header-button" onClick={() => openAuth('login')} ref={authTriggerRef} type="button">Sign in</button>
+          )}
+        </div>
       </header>
 
-      <div className={`connection-banner ${connection}`} role="status">
+      <div className={`connection-banner ${connection}`}>
         <span className="connection-dot" aria-hidden="true" />
         {connection === 'connected' && 'Live · connected'}
         {connection === 'connecting' && 'Connecting to live match…'}
@@ -206,7 +261,16 @@ export function App() {
         {connection === 'offline' && 'You’re offline · live updates paused'}
       </div>
 
-      <nav className="tabs" role="tablist" aria-label="Match centre">
+      {sessionNotice && <p className="session-notice">{sessionNotice}</p>}
+      {authOpen && (
+        <AuthPanel
+          initialMode={authMode}
+          onAuthenticated={handleAuthenticated}
+          onClose={closeAuth}
+        />
+      )}
+
+      <nav aria-label="Match centre" aria-orientation="horizontal" className="tabs" role="tablist">
         {tabs.map((tab, index) => (
           <button
             aria-controls={`panel-${tab.toLowerCase()}`}
@@ -234,7 +298,34 @@ export function App() {
         tabIndex={0}
       >
         {activeTab !== 'Live' ? (
-          <TabPlaceholder tab={activeTab} />
+          activeTab === 'Predict' ? (
+            loading ? (
+              <LoadingPanel />
+            ) : error && !snapshot ? (
+              <section className="panel error-panel" role="alert">
+                <span className="error-icon" aria-hidden="true">!</span>
+                <h2>Predictions are unavailable</h2>
+                <p>{error}</p>
+                <button className="button-primary" onClick={retry} type="button">Try again</button>
+              </section>
+            ) : snapshot ? (
+              <PredictPanel
+                onRequestAuth={() => openAuth('login')}
+                session={session}
+                target={predictionTarget(snapshot.state, balls)}
+              />
+            ) : null
+          ) : activeTab === 'Ranks' ? (
+            <RanksPanel updateKey={leaderboardVersion} />
+          ) : activeTab === 'Chat' ? (
+            <ChatPanel
+              liveMessages={chatMessages}
+              onRequestAuth={() => openAuth('login')}
+              session={session}
+            />
+          ) : (
+            <AskPanel onRequestAuth={() => openAuth('login')} session={session} />
+          )
         ) : loading ? (
           <div className="live-layout">
             <LoadingPanel />

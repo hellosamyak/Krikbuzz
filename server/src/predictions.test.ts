@@ -15,9 +15,10 @@ const MATCH_ID = `test-pred-${RUN}`;
 const userIds: string[] = [];
 const leaderEvents: Array<{ matchId: string; top: unknown[] }> = [];
 
-let server: Server;
+let server: Server | undefined;
 let base: string;
-let unsubscribe: () => void;
+let unsubscribe: (() => void) | undefined;
+let dbInitialized = false;
 
 async function api(path: string, options: RequestInit = {}) {
   const res = await fetch(`${base}${path}`, {
@@ -129,14 +130,16 @@ async function overRuns(innings: number, over: number): Promise<number> {
 
 beforeAll(async () => {
   await initDb();
+  dbInitialized = true;
   await pool.query(
     `INSERT INTO matches (id, title, team_a, team_b, status, last_seq, state)
      VALUES ($1, 'Predictions Test Match', 'Northern Falcons', 'Coastal Titans', 'live', 0, '{}'::jsonb)`,
     [MATCH_ID],
   );
-  server = createApp().listen(0);
-  await new Promise<void>((resolve) => server.once('listening', resolve));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const listeningServer = createApp().listen(0);
+  server = listeningServer;
+  await new Promise<void>((resolve) => listeningServer.once('listening', resolve));
+  base = `http://127.0.0.1:${(listeningServer.address() as AddressInfo).port}`;
   unsubscribe = bus.subscribe(MATCH_ID, (event) => {
     if (event.type === 'leaderboard') leaderEvents.push(event);
   });
@@ -153,15 +156,20 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  unsubscribe();
-  await new Promise<void>((resolve, reject) => {
-    server.close((err) => (err ? reject(err) : resolve()));
-  });
-  await pool.query('DELETE FROM predictions WHERE match_id = $1', [MATCH_ID]);
-  await pool.query('DELETE FROM balls WHERE match_id = $1', [MATCH_ID]);
-  await pool.query('DELETE FROM matches WHERE id = $1', [MATCH_ID]);
-  if (userIds.length > 0) {
-    await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [userIds]);
+  unsubscribe?.();
+  const activeServer = server;
+  if (activeServer?.listening) {
+    await new Promise<void>((resolve, reject) => {
+      activeServer.close((err) => (err ? reject(err) : resolve()));
+    });
+  }
+  if (dbInitialized) {
+    await pool.query('DELETE FROM predictions WHERE match_id = $1', [MATCH_ID]);
+    await pool.query('DELETE FROM balls WHERE match_id = $1', [MATCH_ID]);
+    await pool.query('DELETE FROM matches WHERE id = $1', [MATCH_ID]);
+    if (userIds.length > 0) {
+      await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [userIds]);
+    }
   }
   await pool.end();
 });

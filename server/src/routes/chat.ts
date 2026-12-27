@@ -16,6 +16,36 @@ export function createChatRouter(
 ) {
   const router = Router();
 
+  router.get('/matches/:id/chat', async (req, res, next) => {
+    try {
+      const { id } = idParam.parse(req.params);
+      const match = await pool.query('SELECT 1 FROM matches WHERE id = $1', [id]);
+      if (match.rowCount === 0) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Match not found' } });
+        return;
+      }
+
+      const { rows } = await pool.query<{ id: string; name: string; text: string; created_at: Date }>(
+        `SELECT c.id, u.name, c.text, c.created_at
+         FROM chat c JOIN users u ON u.id = c.user_id
+         WHERE c.match_id = $1
+         ORDER BY c.created_at DESC, c.id DESC
+         LIMIT 50`,
+        [id],
+      );
+      res.json({
+        chats: rows.reverse().map((row) => ({
+          id: row.id,
+          name: row.name,
+          text: row.text,
+          at: row.created_at.toISOString(),
+        })),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.post('/matches/:id/chat', requireAuth, async (req, res, next) => {
     try {
       const { id } = idParam.parse(req.params);

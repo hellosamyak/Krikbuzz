@@ -3,18 +3,21 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 
-let server: Server;
+let server: Server | undefined;
 let base: string;
 
 beforeAll(async () => {
-  server = createApp().listen(0);
-  await new Promise<void>((resolve) => server.once('listening', resolve));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const listeningServer = createApp().listen(0);
+  server = listeningServer;
+  await new Promise<void>((resolve) => listeningServer.once('listening', resolve));
+  base = `http://127.0.0.1:${(listeningServer.address() as AddressInfo).port}`;
 });
 
 afterAll(async () => {
+  const activeServer = server;
+  if (!activeServer?.listening) return;
   await new Promise<void>((resolve, reject) => {
-    server.close((err) => (err ? reject(err) : resolve()));
+    activeServer.close((err) => (err ? reject(err) : resolve()));
   });
 });
 

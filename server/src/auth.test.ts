@@ -13,8 +13,9 @@ const ADMIN_EMAIL = `admin-${RUN}@example.test`;
 const FAN_EMAIL = `fan-${RUN}@example.test`;
 const LIMIT_EMAIL = `limit-${RUN}@example.test`;
 
-let server: Server;
+let server: Server | undefined;
 let base: string;
+let dbInitialized = false;
 const createdUserIds: string[] = [];
 
 async function api(path: string, options: RequestInit = {}) {
@@ -37,25 +38,32 @@ async function signup(email: string, name: string, extra: Record<string, unknown
 
 beforeAll(async () => {
   await initDb();
+  dbInitialized = true;
   await pool.query(
     `INSERT INTO matches (id, title, team_a, team_b, status, last_seq, state)
      VALUES ($1, 'Auth Test Match', 'Northern Falcons', 'Coastal Titans', 'live', 0, '{}'::jsonb)`,
     [MATCH_ID],
   );
-  server = createApp().listen(0);
-  await new Promise<void>((resolve) => server.once('listening', resolve));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const listeningServer = createApp().listen(0);
+  server = listeningServer;
+  await new Promise<void>((resolve) => listeningServer.once('listening', resolve));
+  base = `http://127.0.0.1:${(listeningServer.address() as AddressInfo).port}`;
 });
 
 afterAll(async () => {
-  await new Promise<void>((resolve, reject) => {
-    server.close((err) => (err ? reject(err) : resolve()));
-  });
-  if (createdUserIds.length > 0) {
-    await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [createdUserIds]);
+  const activeServer = server;
+  if (activeServer?.listening) {
+    await new Promise<void>((resolve, reject) => {
+      activeServer.close((err) => (err ? reject(err) : resolve()));
+    });
   }
-  await pool.query('DELETE FROM balls WHERE match_id = $1', [MATCH_ID]);
-  await pool.query('DELETE FROM matches WHERE id = $1', [MATCH_ID]);
+  if (dbInitialized) {
+    if (createdUserIds.length > 0) {
+      await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [createdUserIds]);
+    }
+    await pool.query('DELETE FROM balls WHERE match_id = $1', [MATCH_ID]);
+    await pool.query('DELETE FROM matches WHERE id = $1', [MATCH_ID]);
+  }
   await pool.end();
 });
 

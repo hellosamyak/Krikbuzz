@@ -4,6 +4,7 @@ import { writeBall, type PublishBall } from './writer.js';
 export class Simulator {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running = false;
+  private inFlight: Promise<void> | null = null;
 
   constructor(
     private readonly matchId: string,
@@ -17,12 +18,13 @@ export class Simulator {
     this.schedule(0);
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     this.running = false;
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
     }
+    await this.inFlight;
   }
 
   async tick(): Promise<BallData | null> {
@@ -39,7 +41,11 @@ export class Simulator {
     if (!this.running) return;
     this.timer = setTimeout(() => {
       this.timer = null;
-      void this.tick().finally(() => this.schedule(this.intervalMs));
+      const inFlight = this.tick().then(() => {
+        if (this.inFlight === inFlight) this.inFlight = null;
+        this.schedule(this.intervalMs);
+      });
+      this.inFlight = inFlight;
     }, ms);
   }
 }

@@ -10,6 +10,7 @@ import { Simulator } from './simulator.js';
 import { writeBall } from './writer.js';
 
 const MATCH_ID = `test-sim-${process.pid}-${Date.now()}`;
+let dbInitialized = false;
 
 async function createTestMatch(id = MATCH_ID): Promise<void> {
   await pool.query(
@@ -71,6 +72,7 @@ async function waitForSeq(target: number, id = MATCH_ID): Promise<void> {
 
 beforeAll(async () => {
   await initDb();
+  dbInitialized = true;
 });
 
 describe('simulator persistence', () => {
@@ -81,7 +83,7 @@ describe('simulator persistence', () => {
     try {
       await waitForSeq(15);
     } finally {
-      sim.stop();
+      await sim.stop();
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -105,7 +107,7 @@ describe('simulator persistence', () => {
     try {
       await waitForSeq(10);
     } finally {
-      restarted.stop();
+      await restarted.stop();
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -132,7 +134,7 @@ describe('simulator persistence', () => {
 });
 
 describe('matches REST', () => {
-  let server: Server;
+  let server: Server | undefined;
   let base: string;
 
   beforeAll(async () => {
@@ -140,14 +142,17 @@ describe('matches REST', () => {
     await writeBall(MATCH_ID);
     await writeBall(MATCH_ID);
     await writeBall(MATCH_ID);
-    server = createApp().listen(0);
-    await new Promise<void>((resolve) => server.once('listening', resolve));
-    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const listeningServer = createApp().listen(0);
+    server = listeningServer;
+    await new Promise<void>((resolve) => listeningServer.once('listening', resolve));
+    base = `http://127.0.0.1:${(listeningServer.address() as AddressInfo).port}`;
   });
 
   afterAll(async () => {
+    const activeServer = server;
+    if (!activeServer?.listening) return;
     await new Promise<void>((resolve, reject) => {
-      server.close((err) => (err ? reject(err) : resolve()));
+      activeServer.close((err) => (err ? reject(err) : resolve()));
     });
   });
 
@@ -194,7 +199,9 @@ describe('matches REST', () => {
 });
 
 afterAll(async () => {
-  await pool.query('DELETE FROM balls WHERE match_id = $1', [MATCH_ID]);
-  await pool.query('DELETE FROM matches WHERE id = $1', [MATCH_ID]);
+  if (dbInitialized) {
+    await pool.query('DELETE FROM balls WHERE match_id = $1', [MATCH_ID]);
+    await pool.query('DELETE FROM matches WHERE id = $1', [MATCH_ID]);
+  }
   await pool.end();
 });

@@ -11,9 +11,10 @@ const MATCH_ID = `test-chat-${RUN}`;
 const userIds: string[] = [];
 const chatEvents: Array<{ id: string; matchId: string; name: string; text: string; at: string }> = [];
 
-let server: Server;
+let server: Server | undefined;
 let base: string;
-let unsubscribe: () => void;
+let unsubscribe: (() => void) | undefined;
+let dbInitialized = false;
 let moderationCalls = 0;
 
 const fakeLlm: LlmClient = async (messages, options) => {
@@ -54,14 +55,16 @@ async function sendChat(token: string, text: string) {
 
 beforeAll(async () => {
   await initDb();
+  dbInitialized = true;
   await pool.query(
     `INSERT INTO matches (id, title, team_a, team_b, status, last_seq, state)
      VALUES ($1, 'Chat Test Match', 'Northern Falcons', 'Coastal Titans', 'live', 0, '{}'::jsonb)`,
     [MATCH_ID],
   );
-  server = createApp({ chatLlm: fakeLlm }).listen(0);
-  await new Promise<void>((resolve) => server.once('listening', resolve));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const listeningServer = createApp({ chatLlm: fakeLlm }).listen(0);
+  server = listeningServer;
+  await new Promise<void>((resolve) => listeningServer.once('listening', resolve));
+  base = `http://127.0.0.1:${(listeningServer.address() as AddressInfo).port}`;
   unsubscribe = bus.subscribe(MATCH_ID, (event) => {
     if (event.type === 'chat') chatEvents.push(event);
   });
@@ -73,14 +76,19 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
-  unsubscribe();
-  await new Promise<void>((resolve, reject) => {
-    server.close((err) => (err ? reject(err) : resolve()));
-  });
-  await pool.query('DELETE FROM chat WHERE match_id = $1', [MATCH_ID]);
-  await pool.query('DELETE FROM matches WHERE id = $1', [MATCH_ID]);
-  if (userIds.length > 0) {
-    await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [userIds]);
+  unsubscribe?.();
+  const activeServer = server;
+  if (activeServer?.listening) {
+    await new Promise<void>((resolve, reject) => {
+      activeServer.close((err) => (err ? reject(err) : resolve()));
+    });
+  }
+  if (dbInitialized) {
+    await pool.query('DELETE FROM chat WHERE match_id = $1', [MATCH_ID]);
+    await pool.query('DELETE FROM matches WHERE id = $1', [MATCH_ID]);
+    if (userIds.length > 0) {
+      await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [userIds]);
+    }
   }
   await pool.end();
 });
@@ -103,6 +111,18 @@ describe('chat', () => {
       [MATCH_ID],
     );
     expect(rows).toEqual([{ text: 'Great spell from the bowler!', user_id: user.id }]);
+  });
+
+  it('lets guests read recent match chat in chronological order', async () => {
+    const user = await createUser('ReaderFan');
+    await sendChat(user.token, 'First message');
+    await sendChat(user.token, 'Second message');
+
+    const result = await api(`/api/matches/${MATCH_ID}/chat`);
+
+    expect(result.status).toBe(200);
+    expect(result.body.chats.slice(-2).map((message: { text: string }) => message.text))
+      .toEqual(['First message', 'Second message']);
   });
 
   it('rejects LLM-moderated abusive messages without storing or publishing them', async () => {
