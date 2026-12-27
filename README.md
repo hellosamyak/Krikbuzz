@@ -37,7 +37,7 @@ flowchart LR
 | Slow or rate-limited LLM | Commentary is queued, batched and cached, outside the live path |
 
 ## Tech stack
-TypeScript, React, Vite, Node.js, Express, `ws`, PostgreSQL, Vitest. LLM access goes through any OpenAI-compatible API. Redis can be used for distributed chat rate limiting; the event bus is in-memory.
+TypeScript, React, Vite, Node.js, Express, `ws`, PostgreSQL, Vitest. LLM access goes through any OpenAI-compatible API. Redis is optional; when `REDIS_URL` is set, realtime fan-out and the chat rate limit are shared across instances.
 
 ## Getting started
 Requires Node.js, npm and Docker.
@@ -47,7 +47,7 @@ git clone https://github.com/hellosamyak/Krikbuzz krikbuzz
 cd krikbuzz
 npm install
 cp .env.example .env    # fill in the values
-docker compose up -d    # Postgres
+docker compose up -d    # Postgres (and Redis)
 npm run dev
 ```
 
@@ -81,6 +81,7 @@ Postgres must be reachable at `DATABASE_URL`; the server applies the schema and 
 | `npm run typecheck` | Type-check all workspaces |
 | `npm run build` | Production build |
 | `npm run smoke -- http://localhost:3000` | Check required API routes and WebSocket resume against a running server |
+| `npm run fanout` | Start two Redis-backed instances and prove ball/chat fan-out, a single simulator, shared chat limit, and no duplicates |
 
 ## API
 Protected routes use `Authorization: Bearer <token>`.

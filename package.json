@@ -11,6 +11,7 @@
     "dev": "npm run build -w shared && node --env-file-if-exists=.env.example --env-file-if-exists=.env scripts/dev.mjs",
     "start": "node --env-file-if-exists=.env.example --env-file-if-exists=.env server/dist/index.js",
     "smoke": "node scripts/smoke.mjs",
+    "fanout": "node --env-file-if-exists=.env.example --env-file-if-exists=.env scripts/fanout.mjs",
     "llm:check": "node --env-file-if-exists=.env.example --env-file-if-exists=.env --import tsx scripts/llm-check.mjs",
     "test": "node --env-file-if-exists=.env.example --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run",
     "typecheck": "npm run build -w shared && npm run typecheck --workspaces",
