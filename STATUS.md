@@ -1,8 +1,7 @@
 # Status
 Done:
-- UI ball positions use zero-based over labels; API values are unchanged.
-- The live crease uses the updated scoring state, including incoming batters after wickets.
-- Innings labels and the simulated-demo label are visible.
-- `npm test` (51 tests), `npm run typecheck`, `npm run build`, and `npm run smoke` passed.
+- Added hourly pruning of expired balls from completed non-current matches.
+- Added `BALL_RETENTION_DAYS` configuration (default 5), documentation, and a regression test.
+- `npm test` (52 tests) and `npm run typecheck` pass.
 Next: None.
-Known issues: Port 3000 was already occupied; smoke passed against its local API.
+Known issues: None.

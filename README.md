@@ -67,6 +67,7 @@ Postgres must be reachable at `DATABASE_URL`; the server applies the schema and 
 | `JWT_SECRET` | Token signing secret |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Seeded admin account |
 | `SIM_INTERVAL_MS` | Delay between balls (default 2500, max 3000) |
+| `BALL_RETENTION_DAYS` | Keep balls from completed games for this many days before hourly pruning (default 5) |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Primary LLM provider |
 | `LLM_FALLBACK_*` | Optional second provider |
 | `LLM_RPM`, `LLM_RPD` | Request limits for your LLM plan |

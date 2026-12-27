@@ -6,6 +6,7 @@ import { Simulator } from './simulator.js';
 import { publishBall } from './bus.js';
 import { attachWs } from './ws.js';
 import { closeChatRateLimiter } from './chatRateLimit.js';
+import { startBallPruning } from './pruning.js';
 
 const MATCH_ID = 'demo';
 
@@ -16,6 +17,7 @@ async function main(): Promise<void> {
     console.log(`krikbuzz server listening on port ${config.port}`);
   });
   const wsHub = attachWs(server);
+  const stopBallPruning = startBallPruning(config.ballRetentionDays);
 
   const lock = new AdvisoryLock(advisoryKey(MATCH_ID));
   let sim: Simulator | null = null;
@@ -42,6 +44,7 @@ async function main(): Promise<void> {
       };
 
       await cleanup('simulator', () => sim?.stop() ?? Promise.resolve());
+      await cleanup('ball pruning', () => stopBallPruning());
       await cleanup('WebSocket hub', () => wsHub.close());
       await cleanup('HTTP server', () => new Promise<void>((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));

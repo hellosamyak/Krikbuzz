@@ -27,6 +27,7 @@ export const config = {
   adminPassword: required('ADMIN_PASSWORD'),
   jwtSecret: required('JWT_SECRET'),
   simIntervalMs: Math.max(10, Math.min(3000, Number(process.env.SIM_INTERVAL_MS ?? 2500))),
+  ballRetentionDays: positiveInteger('BALL_RETENTION_DAYS', 5),
   llmBaseUrl: optional('LLM_BASE_URL'),
   llmApiKey: optional('LLM_API_KEY'),
   llmModel: optional('LLM_MODEL'),
