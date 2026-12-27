@@ -2,7 +2,7 @@
 
 A mobile-first, real-time cricket match centre: live scores, ball-by-ball commentary, over predictions, a leaderboard, moderated fan chat and "Ask the match".
 
-> **Status: in development.** The features below describe the target design.
+> **Status: in development.** The demo match runs continuously when the server is connected to Postgres.
 
 ## Features
 - **Live feed:** every delivery is sequenced and pushed over WebSockets.
@@ -37,7 +37,7 @@ flowchart LR
 | Slow or rate-limited LLM | Commentary is queued, batched and cached, outside the live path |
 
 ## Tech stack
-TypeScript, React, Vite, Node.js, Express, `ws`, PostgreSQL, Vitest. LLM access goes through any OpenAI-compatible API. Redis is optional, for running multiple instances.
+TypeScript, React, Vite, Node.js, Express, `ws`, PostgreSQL, Vitest. LLM access goes through any OpenAI-compatible API. Redis can be used for distributed chat rate limiting; the event bus is in-memory.
 
 ## Getting started
 Requires Node.js, npm and Docker.
@@ -50,6 +50,15 @@ cp .env.example .env    # fill in the values
 docker compose up -d    # Postgres
 npm run dev
 ```
+
+The production image builds the web client and serves it from the API server:
+
+```bash
+docker build -t krikbuzz .
+docker run --rm -p 3000:3000 --env-file .env krikbuzz
+```
+
+Postgres must be reachable at `DATABASE_URL`; the server applies the schema and seeds the admin account at startup. Set `BASE_URL` or pass a URL after `--` to `npm run smoke` to check a running server. Optional `ADMIN_EMAIL` and `ADMIN_PASSWORD` let the smoke test verify a successful admin simulation; otherwise it verifies that a fan is forbidden from simulating.
 
 ### Environment variables
 | Variable | Purpose |
@@ -70,6 +79,7 @@ npm run dev
 | `npm test` | Run tests |
 | `npm run typecheck` | Type-check all workspaces |
 | `npm run build` | Production build |
+| `npm run smoke -- http://localhost:3000` | Check required API routes and WebSocket resume against a running server |
 
 ## API
 Protected routes use `Authorization: Bearer <token>`.
@@ -77,15 +87,20 @@ Protected routes use `Authorization: Bearer <token>`.
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/health` | Health check |
-| POST | `/api/auth/signup`, `/api/auth/login` | Get a token |
+| POST | `/api/auth/signup` | Create a fan account and get a token |
+| POST | `/api/auth/login` | Get a token |
 | GET | `/api/matches` | List matches |
+| GET | `/api/matches/:id` | Match state and recent balls |
 | GET | `/api/matches/:id/balls?since=<seq>` | Balls after `seq` |
 | POST | `/api/matches/:id/predictions` | `{innings, over, bucket}` |
 | GET | `/api/matches/:id/leaderboard` | Rankings |
-| POST | `/api/matches/:id/chat` | `{text}` |
-| POST | `/api/matches/:id/ask` | `{question}` |
-| POST | `/api/matches/:id/simulate` | Admin only |
+| GET | `/api/matches/:id/chat` | Recent chat |
+| POST | `/api/matches/:id/chat` | `{text}` (Bearer token) |
+| POST | `/api/matches/:id/ask` | `{question}` (Bearer token) |
+| POST | `/api/matches/:id/simulate` | `{balls?}` (admin token only) |
 | WS | `/ws?matchId=<id>&since=<seq>` | Live events |
+
+HTTP API requests are rate-limited. Responses include security headers; request logs record method, path, status, and duration without logging query strings or request bodies.
 
 ## Project structure
 ```

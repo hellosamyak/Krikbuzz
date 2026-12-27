@@ -104,10 +104,17 @@ const loginLimiter = createSlidingLimiter({
   code: 'RATE_LIMITED',
   message: 'Too many login attempts',
 });
+const signupLimiter = createSlidingLimiter({
+  limit: 30,
+  windowMs: 60_000,
+  key: (req) => req.ip ?? 'unknown',
+  code: 'RATE_LIMITED',
+  message: 'Too many signup attempts',
+});
 
 export const authRouter = Router();
 
-authRouter.post('/signup', async (req, res, next) => {
+authRouter.post('/signup', signupLimiter, async (req, res, next) => {
   try {
     const input = signupSchema.parse(req.body);
     const email = input.email.trim().toLowerCase();

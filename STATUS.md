@@ -1,8 +1,9 @@
 # Status
 Done:
-- Simulator shutdown awaits any in-flight tick; WebSocket tests stop it before reading the sequence baseline.
-- Strict sequence-contiguity assertions are unchanged.
-- WebSocket tests passed five consecutive runs; full `npm test` passed (9 files, 48 tests).
-- `npm run typecheck` passed.
+- Phase 10: API rate limits, security headers, request logging, and graceful shutdown.
+- Added production Docker image and smoke checks for required routes and WebSocket resume.
+- Updated README to describe current behavior and deployment.
+- `npm test` passed (9 files, 48 tests); typecheck and build passed.
+- Docker build and live smoke test passed.
 Next: None.
-Known issues: None.
+Known issues: Docker build's development dependencies report 6 npm audit findings; production-only dependencies report none.

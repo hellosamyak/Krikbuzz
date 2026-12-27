@@ -26,19 +26,34 @@ async function main(): Promise<void> {
     console.log('advisory lock held by another instance; simulator inactive');
   }
 
-  const shutdown = () => {
-    void (sim?.stop() ?? Promise.resolve()).then(() => {
-      void wsHub.close().finally(() => server.close(() => {
-        void lock.release()
-          .catch((err) => console.error('lock release failed', err))
-          .finally(() => closeChatRateLimiter()
-            .catch((err) => console.error('chat rate limiter close failed', err))
-            .finally(() => pool.end().finally(() => process.exit(0))));
+  let shutdownPromise: Promise<void> | undefined;
+  const shutdown = (signal: string) => {
+    if (shutdownPromise) return;
+    console.log(`received ${signal}; shutting down`);
+    shutdownPromise = (async () => {
+      let failed = false;
+      const cleanup = async (name: string, action: () => Promise<unknown>) => {
+        try {
+          await action();
+        } catch (err) {
+          failed = true;
+          console.error(`${name} shutdown failed`, err);
+        }
+      };
+
+      await cleanup('simulator', () => sim?.stop() ?? Promise.resolve());
+      await cleanup('WebSocket hub', () => wsHub.close());
+      await cleanup('HTTP server', () => new Promise<void>((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()));
       }));
-    });
+      await cleanup('advisory lock', () => lock.release());
+      await cleanup('chat rate limiter', () => closeChatRateLimiter());
+      await cleanup('database pool', () => pool.end());
+      if (failed) process.exitCode = 1;
+    })();
   };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
 main().catch((err) => {
