@@ -8,6 +8,7 @@ export interface MatchRow {
   team_a: string;
   team_b: string;
   status: string;
+  source: string;
   last_seq: string;
   state: unknown;
 }

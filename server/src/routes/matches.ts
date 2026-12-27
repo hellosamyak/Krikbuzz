@@ -25,6 +25,7 @@ function toMatch(row: MatchRow) {
     teamA: row.team_a,
     teamB: row.team_b,
     status: row.status,
+    source: row.source,
     lastSeq: Number(row.last_seq),
     state: row.state,
   };
@@ -35,7 +36,7 @@ export const matchesRouter = Router();
 matchesRouter.get('/matches', async (_req, res, next) => {
   try {
     const { rows } = await pool.query<MatchRow>(
-      'SELECT id, title, team_a, team_b, status, last_seq, state FROM matches ORDER BY id',
+      'SELECT id, title, team_a, team_b, status, source, last_seq, state FROM matches ORDER BY id',
     );
     res.json({ matches: rows.map(toMatch) });
   } catch (err) {
@@ -47,7 +48,7 @@ matchesRouter.get('/matches/:id', async (req, res, next) => {
   try {
     const { id } = idParam.parse(req.params);
     const { rows } = await pool.query<MatchRow>(
-      'SELECT id, title, team_a, team_b, status, last_seq, state FROM matches WHERE id = $1',
+      'SELECT id, title, team_a, team_b, status, source, last_seq, state FROM matches WHERE id = $1',
       [id],
     );
     if (rows.length === 0) {
@@ -101,6 +102,18 @@ matchesRouter.post(
     try {
       const { id } = idParam.parse(req.params);
       const { balls: count } = simulateBody.parse(req.body ?? {});
+      const { rows: matches } = await pool.query<{ source: string }>(
+        'SELECT source FROM matches WHERE id = $1',
+        [id],
+      );
+      if (matches.length === 0) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Match not found' } });
+        return;
+      }
+      if (matches[0].source === 'replay') {
+        res.status(409).json({ error: { code: 'REPLAY_READ_ONLY', message: 'Replay matches cannot be simulated manually' } });
+        return;
+      }
       const written: BallData[] = [];
       for (let i = 0; i < count; i++) {
         const result = await writeBall(id, (ball) => publishBall(id, ball));

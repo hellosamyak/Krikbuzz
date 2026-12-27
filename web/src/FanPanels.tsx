@@ -255,11 +255,13 @@ export function AuthPanel({
 }
 
 export function PredictPanel({
+  matchId,
   session,
   target,
   onRequestAuth,
   compactTarget = false,
 }: {
+  matchId: string;
   session: FanSession | null;
   target: PredictionTarget | null;
   onRequestAuth: () => void;
@@ -269,7 +271,7 @@ export function PredictPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState('');
-  const targetKey = target ? `${target.innings}:${target.over}` : '';
+  const targetKey = `${matchId}:${target ? `${target.innings}:${target.over}` : ''}`;
 
   useEffect(() => {
     setBucket('6-10');
@@ -283,7 +285,7 @@ export function PredictPanel({
     setError('');
     try {
       const result = requireRecord(
-        await apiRequest('/api/matches/demo/predictions', {
+        await apiRequest(`/api/matches/${encodeURIComponent(matchId)}/predictions`, {
           method: 'POST',
           token: session.token,
           body: JSON.stringify({ ...target, bucket }),
@@ -383,7 +385,7 @@ function isLeaderboard(value: unknown): value is LeaderboardEntry[] {
   ));
 }
 
-export function RanksPanel({ updateKey }: { updateKey: number }) {
+export function RanksPanel({ matchId, updateKey }: { matchId: string; updateKey: number }) {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -393,7 +395,7 @@ export function RanksPanel({ updateKey }: { updateKey: number }) {
     const controller = new AbortController();
     setLoading(true);
     setError('');
-    void apiRequest('/api/matches/demo/leaderboard', { signal: controller.signal })
+    void apiRequest(`/api/matches/${encodeURIComponent(matchId)}/leaderboard`, { signal: controller.signal })
       .then((result) => {
         const response = requireRecord(result, 'The leaderboard response was incomplete.');
         if (!isLeaderboard(response.leaderboard)) {
@@ -408,7 +410,7 @@ export function RanksPanel({ updateKey }: { updateKey: number }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [retryVersion, updateKey]);
+  }, [matchId, retryVersion, updateKey]);
 
   return (
     <section className="panel fan-panel" aria-labelledby="ranks-title">
@@ -483,10 +485,12 @@ function mergeChats(history: ChatMessage[], live: ChatMessage[]): ChatMessage[] 
 }
 
 export function ChatPanel({
+  matchId,
   session,
   liveMessages,
   onRequestAuth,
 }: {
+  matchId: string;
   session: FanSession | null;
   liveMessages: ChatMessage[];
   onRequestAuth: () => void;
@@ -503,7 +507,10 @@ export function ChatPanel({
     const controller = new AbortController();
     setLoading(true);
     setHistoryError('');
-    void apiRequest('/api/matches/demo/chat', { signal: controller.signal })
+    setHistory([]);
+    setSendError('');
+    setDraft('');
+    void apiRequest(`/api/matches/${encodeURIComponent(matchId)}/chat`, { signal: controller.signal })
       .then((result) => {
         const response = requireRecord(result, 'The chat response was incomplete.');
         if (!Array.isArray(response.chats) || !response.chats.every(isChatMessage)) {
@@ -518,7 +525,7 @@ export function ChatPanel({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [retryVersion]);
+  }, [matchId, retryVersion]);
 
   const messages = mergeChats(history, liveMessages);
 
@@ -530,7 +537,7 @@ export function ChatPanel({
     setSendError('');
     try {
       const result = requireRecord(
-        await apiRequest('/api/matches/demo/chat', {
+        await apiRequest(`/api/matches/${encodeURIComponent(matchId)}/chat`, {
           method: 'POST',
           token: session.token,
           body: JSON.stringify({ text }),
@@ -679,10 +686,12 @@ export function VoiceButton({
 }
 
 export function AskPanel({
+  matchId = 'demo',
   session,
   onRequestAuth,
 }: {
   session: FanSession | null;
+  matchId?: string;
   onRequestAuth: () => void;
 }) {
   const [question, setQuestion] = useState('');
@@ -691,6 +700,12 @@ export function AskPanel({
   const [busy, setBusy] = useState(false);
   const voice = useVoiceInput(setQuestion);
 
+  useEffect(() => {
+    setQuestion('');
+    setAnswer('');
+    setError('');
+  }, [matchId]);
+
   async function requestAnswer() {
     if (!session || !question.trim()) return;
     setBusy(true);
@@ -698,7 +713,7 @@ export function AskPanel({
     setAnswer('');
     try {
       const result = requireRecord(
-        await apiRequest('/api/matches/demo/ask', {
+        await apiRequest(`/api/matches/${encodeURIComponent(matchId)}/ask`, {
           method: 'POST',
           token: session.token,
           body: JSON.stringify({ question: question.trim() }),

@@ -19,6 +19,7 @@ RUN npm ci --omit=dev
 COPY --from=build /app/shared/dist shared/dist
 COPY --from=build /app/server/dist server/dist
 COPY --from=build /app/server/schema.sql server/schema.sql
+COPY --from=build /app/server/data server/data
 COPY --from=build /app/web/dist web/dist
 USER node
 EXPOSE 3000

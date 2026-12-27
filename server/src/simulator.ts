@@ -1,5 +1,5 @@
 import type { BallData } from '@krikbuzz/shared';
-import { writeBall, type PublishBall } from './writer.js';
+import { writeBall, type BallSource, type PublishBall } from './writer.js';
 
 export class Simulator {
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -10,6 +10,7 @@ export class Simulator {
     private readonly matchId: string,
     private readonly intervalMs: number,
     private readonly publish?: PublishBall,
+    private readonly source?: BallSource,
   ) {}
 
   start(): void {
@@ -29,7 +30,8 @@ export class Simulator {
 
   async tick(): Promise<BallData | null> {
     try {
-      const result = await writeBall(this.matchId, this.publish);
+      const result = await writeBall(this.matchId, this.publish, this.source);
+      if (!result && this.source) this.running = false;
       return result?.ball ?? null;
     } catch (err) {
       console.error('simulator tick failed', err);

@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { BallData, MatchState } from '@krikbuzz/shared';
 import {
   AskPanel,
@@ -17,6 +17,12 @@ import { useMatchSocket, type InningsSummaryData } from './useMatchSocket';
 const tabs = ['Live', 'Predict', 'Ranks', 'Chat', 'Ask'] as const;
 type Tab = (typeof tabs)[number];
 
+interface MatchOption {
+  id: string;
+  title: string;
+  source: string;
+}
+
 interface PredictionTarget {
   innings: number;
   over: number;
@@ -24,6 +30,20 @@ interface PredictionTarget {
 
 function formatOvers(legalBalls: number): string {
   return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
+}
+
+function isMatchList(value: unknown): value is { matches: MatchOption[] } {
+  return typeof value === 'object'
+    && value !== null
+    && 'matches' in value
+    && Array.isArray(value.matches)
+    && value.matches.every((match: unknown) => (
+      typeof match === 'object'
+      && match !== null
+      && 'id' in match && typeof match.id === 'string'
+      && 'title' in match && typeof match.title === 'string'
+      && 'source' in match && typeof match.source === 'string'
+    ));
 }
 
 function predictionTarget(state: MatchState, balls: BallData[]): PredictionTarget {
@@ -299,12 +319,35 @@ function LoadingPanel() {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<Tab>('Live');
+  const [matches, setMatches] = useState<MatchOption[]>([
+    { id: 'demo', title: 'Krikbuzz Live Demo', source: 'demo' },
+  ]);
+  const [matchId, setMatchId] = useState('demo');
+  const [matchesError, setMatchesError] = useState('');
   const [session, setSession] = useState<FanSession | null>(restoreFanSession);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('login');
   const [sessionNotice, setSessionNotice] = useState('');
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const authTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const activeMatch = matches.find((match) => match.id === matchId);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/matches', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Match list request failed (${response.status}).`);
+        const body: unknown = await response.json();
+        if (!isMatchList(body)) throw new Error('The match list response was incomplete.');
+        setMatches(body.matches);
+        if (!body.matches.some((match) => match.id === matchId)) setMatchId('demo');
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setMatchesError(error instanceof Error ? error.message : 'Unable to load matches.');
+      });
+    return () => controller.abort();
+  }, []);
   const {
     snapshot,
     balls,
@@ -316,7 +359,7 @@ export function App() {
     leaderboardVersion,
     summaries,
     retry,
-  } = useMatchSocket('demo');
+  } = useMatchSocket(matchId);
 
   function openAuth(mode: AuthMode = 'login') {
     setAuthMode(mode);
@@ -360,13 +403,34 @@ export function App() {
         <a className="brand" href="/" aria-label="Krikbuzz Live home">
           <span>Krikbuzz</span>
         </a>
+        <div className="match-picker">
+          <label htmlFor="match-select">Match</label>
+          <select
+            id="match-select"
+            onChange={(event) => setMatchId(event.target.value)}
+            value={matchId}
+          >
+            {matches.map((match) => (
+              <option key={match.id} value={match.id}>
+                {match.source === 'replay' ? 'Replay · ' : ''}{match.title}
+              </option>
+            ))}
+          </select>
+          {matchesError && <span className="match-list-error" role="alert">{matchesError}</span>}
+        </div>
         <div className={`connection-banner ${connection}`}>
           <span className="connection-dot" aria-hidden="true" />
           {connection === 'connected' && 'Live · connected'}
           {connection === 'connecting' && 'Connecting to live match…'}
           {connection === 'reconnecting' && 'Reconnecting to live match…'}
           {connection === 'offline' && 'You’re offline · live updates paused'}
-          <span className="demo-match-label">Simulated demo match</span>
+          {activeMatch?.source === 'replay' ? (
+            <span className="demo-match-label">
+              Replay · <a href="https://cricsheet.org/" rel="noopener noreferrer" target="_blank">Cricsheet</a> (CC BY 4.0)
+            </span>
+          ) : (
+            <span className="demo-match-label">Simulated demo match</span>
+          )}
         </div>
         <div className="header-actions">
           {session ? (
@@ -430,21 +494,23 @@ export function App() {
               </section>
             ) : snapshot ? (
               <PredictPanel
+                matchId={matchId}
                 onRequestAuth={() => openAuth('login')}
                 session={session}
                 target={predictionTarget(snapshot.state, balls)}
               />
             ) : null
           ) : activeTab === 'Ranks' ? (
-            <RanksPanel updateKey={leaderboardVersion} />
+            <RanksPanel matchId={matchId} updateKey={leaderboardVersion} />
           ) : activeTab === 'Chat' ? (
             <ChatPanel
               liveMessages={chatMessages}
+              matchId={matchId}
               onRequestAuth={() => openAuth('login')}
               session={session}
             />
           ) : (
-            <AskPanel onRequestAuth={() => openAuth('login')} session={session} />
+            <AskPanel matchId={matchId} onRequestAuth={() => openAuth('login')} session={session} />
           )
         ) : loading ? (
           <div className="live-layout">
@@ -486,6 +552,7 @@ export function App() {
               <div className="live-prediction">
                 <PredictPanel
                   compactTarget
+                  matchId={matchId}
                   onRequestAuth={() => openAuth('login')}
                   session={session}
                   target={predictionTarget(snapshot.state, balls)}

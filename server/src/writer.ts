@@ -1,5 +1,5 @@
 import { apply, createBallData, startNextInnings } from '@krikbuzz/shared';
-import type { BallData, MatchState } from '@krikbuzz/shared';
+import type { BallData, Delivery, MatchState } from '@krikbuzz/shared';
 import { pool } from './db.js';
 import { scoreOverIfEnded, publishLeaderboard } from './predictions.js';
 import { battingOrderFor, generateDelivery, initialSim, nextGameSim } from './script.js';
@@ -14,7 +14,21 @@ export interface WriteBallResult {
   state: MatchState;
 }
 
-export async function writeBall(matchId: string, publish?: PublishBall): Promise<WriteBallResult | null> {
+export interface BallSource {
+  deliveryFor(seq: number): {
+    delivery: Delivery;
+    commentary: string;
+    batter: string;
+    nonStriker: string;
+  } | null;
+  battingOrderFor(team: string): string[];
+}
+
+export async function writeBall(
+  matchId: string,
+  publish?: PublishBall,
+  source?: BallSource,
+): Promise<WriteBallResult | null> {
   const client = await pool.connect();
   let result: WriteBallResult;
   let scored = false;
@@ -22,7 +36,7 @@ export async function writeBall(matchId: string, publish?: PublishBall): Promise
   try {
     await client.query('BEGIN');
     const { rows } = await client.query<MatchRow>(
-      'SELECT id, title, team_a, team_b, status, last_seq, state FROM matches WHERE id = $1 FOR UPDATE',
+      'SELECT id, title, team_a, team_b, status, source, last_seq, state FROM matches WHERE id = $1 FOR UPDATE',
       [matchId],
     );
     if (rows.length === 0) {
@@ -31,19 +45,56 @@ export async function writeBall(matchId: string, publish?: PublishBall): Promise
     }
 
     const row = rows[0];
+    if (row.source === 'replay' && !source) {
+      throw new Error(`A delivery source is required for replay match ${matchId}`);
+    }
+    if (source && row.source !== 'replay') {
+      throw new Error(`A replay delivery source cannot be used for match ${matchId}`);
+    }
     let state = currentState(row, true);
     if (state.status !== 'live') {
-      const nextInnings = startNextInnings(state, battingOrderFor(state.bowlingTeam));
-      nextInnings.sim = state.innings % 2 === 0
-        ? nextGameSim(state.sim ?? initialSim())
-        : state.sim ?? initialSim();
+      if (source && state.status === 'finished') {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      const nextInnings = startNextInnings(
+        state,
+        source?.battingOrderFor(state.bowlingTeam) ?? battingOrderFor(state.bowlingTeam),
+      );
+      if (!source) {
+        nextInnings.sim = state.innings % 2 === 0
+          ? nextGameSim(state.sim ?? initialSim())
+          : state.sim ?? initialSim();
+      }
       state = nextInnings;
     }
 
-    const { delivery, commentary, sim } = generateDelivery(state);
-    const next = apply(state, delivery);
-    next.sim = sim;
     const seq = Number(row.last_seq) + 1;
+    let delivery: Delivery;
+    let commentary: string;
+    let sim: MatchState['sim'];
+    if (source) {
+      const replayDelivery = source.deliveryFor(seq);
+      if (!replayDelivery) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      delivery = replayDelivery.delivery;
+      commentary = replayDelivery.commentary;
+      state = {
+        ...state,
+        striker: replayDelivery.batter,
+        nonStriker: replayDelivery.nonStriker,
+        bowler: replayDelivery.delivery.bowler ?? state.bowler,
+      };
+    } else {
+      const generated = generateDelivery(state);
+      delivery = generated.delivery;
+      commentary = generated.commentary;
+      sim = generated.sim;
+    }
+    const next = apply(state, delivery);
+    if (sim) next.sim = sim;
     const ball = createBallData(state, next, delivery, { seq, commentary });
 
     await client.query(

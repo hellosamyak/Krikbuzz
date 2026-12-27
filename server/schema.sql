@@ -13,9 +13,12 @@ CREATE TABLE IF NOT EXISTS matches (
   team_a text NOT NULL,
   team_b text NOT NULL,
   status text NOT NULL,
+  source text NOT NULL DEFAULT 'demo',
   last_seq bigint NOT NULL DEFAULT 0,
   state jsonb NOT NULL DEFAULT '{}'::jsonb
 );
+
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'demo';
 
 CREATE TABLE IF NOT EXISTS balls (
   match_id text NOT NULL REFERENCES matches(id),
@@ -67,6 +70,6 @@ CREATE TABLE IF NOT EXISTS chat (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-INSERT INTO matches (id, title, team_a, team_b, status, last_seq, state)
-VALUES ('demo', 'Krikbuzz Live Demo', 'Northern Falcons', 'Coastal Titans', 'live', 0, '{}'::jsonb)
+INSERT INTO matches (id, title, team_a, team_b, status, source, last_seq, state)
+VALUES ('demo', 'Krikbuzz Live Demo', 'Northern Falcons', 'Coastal Titans', 'live', 'demo', 0, '{}'::jsonb)
 ON CONFLICT (id) DO NOTHING;

@@ -25,7 +25,7 @@ predictionsRouter.post('/matches/:id/predictions', requireAuth, async (req, res,
     await client.query('BEGIN');
     inTransaction = true;
     const { rows } = await client.query<MatchRow>(
-      'SELECT id, title, team_a, team_b, status, last_seq, state FROM matches WHERE id = $1 FOR UPDATE',
+      'SELECT id, title, team_a, team_b, status, source, last_seq, state FROM matches WHERE id = $1 FOR UPDATE',
       [id],
     );
     if (rows.length === 0) {

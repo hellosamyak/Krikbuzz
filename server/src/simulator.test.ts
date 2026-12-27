@@ -159,8 +159,12 @@ describe('matches REST', () => {
   it('GET /api/matches lists matches', async () => {
     const res = await fetch(`${base}/api/matches`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { matches: Array<{ id: string; lastSeq: number }> };
-    expect(body.matches.some((m) => m.id === MATCH_ID && m.lastSeq === 3)).toBe(true);
+    const body = await res.json() as { matches: Array<{ id: string; lastSeq: number; source: string }> };
+    expect(body.matches).toContainEqual(expect.objectContaining({
+      id: MATCH_ID,
+      lastSeq: 3,
+      source: 'demo',
+    }));
   });
 
   it('GET /api/matches/:id returns snapshot, state, openPrediction, lastSeq and recentBalls', async () => {

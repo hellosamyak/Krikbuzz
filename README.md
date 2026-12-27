@@ -13,6 +13,7 @@ A mobile-first, real-time cricket match centre: live scores, ball-by-ball commen
 - **Innings summaries:** three code-computed highlights at innings end, rephrased by the LLM with a template fallback.
 - **Ask the match:** answers come from stored match data; unsupported questions are refused.
 - **Demo match:** an always-running simulated T20 with id `demo`.
+- **Cricsheet replay:** match `replay-1` replays the Sydney Thunder vs Sydney Sixers T20 from [Cricsheet](https://cricsheet.org/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Architecture
 ```mermaid
