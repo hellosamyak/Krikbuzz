@@ -10,6 +10,7 @@ A mobile-first, real-time cricket match centre: live scores, ball-by-ball commen
 - **Predictions:** pick the next over's run bucket (`0-5`, `6-10`, `11+`); 10 points for exact, 3 for adjacent.
 - **Fan chat:** 5 messages per 10 seconds, with blocklist and LLM moderation.
 - **AI commentary:** one line per ball, with a template fallback so the feed never waits.
+- **Innings summaries:** three code-computed highlights at innings end, rephrased by the LLM with a template fallback.
 - **Ask the match:** answers come from stored match data; unsupported questions are refused.
 - **Demo match:** an always-running simulated T20 with id `demo`.
 

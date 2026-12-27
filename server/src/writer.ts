@@ -5,6 +5,7 @@ import { scoreOverIfEnded, publishLeaderboard } from './predictions.js';
 import { battingOrderFor, generateDelivery, initialSim, nextGameSim } from './script.js';
 import { currentState, type MatchRow } from './state.js';
 import { enqueueCommentary } from './commentary.js';
+import { enqueueInningsSummary } from './inningsSummary.js';
 
 export type PublishBall = (ball: BallData) => void;
 
@@ -66,6 +67,7 @@ export async function writeBall(matchId: string, publish?: PublishBall): Promise
 
   publish?.(result.ball);
   enqueueCommentary(matchId, result.ball);
+  if (result.state.status !== 'live') enqueueInningsSummary(matchId, result.ball.innings);
   if (scored) await publishLeaderboard(matchId);
   return result;
 }

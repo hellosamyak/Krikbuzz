@@ -12,7 +12,7 @@ import {
   type AuthMode,
   type FanSession,
 } from './FanPanels';
-import { useMatchSocket } from './useMatchSocket';
+import { useMatchSocket, type InningsSummaryData } from './useMatchSocket';
 
 const tabs = ['Live', 'Predict', 'Ranks', 'Chat', 'Ask'] as const;
 type Tab = (typeof tabs)[number];
@@ -177,6 +177,34 @@ export function formatBallPosition(ball: Pick<BallData, 'over' | 'ball'>): strin
   return `${ball.over - 1}.${ball.ball}`;
 }
 
+export function InningsSummary({ summaries }: { summaries: InningsSummaryData[] }) {
+  if (summaries.length === 0) return null;
+  return (
+    <>
+      {summaries.map((summary) => (
+        <section
+          aria-label={`Innings ${summary.innings} summary`}
+          className="panel summary-panel"
+          key={summary.innings}
+        >
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">INNINGS RECAP</p>
+              <h2>{summary.innings % 2 === 1 ? '1st' : '2nd'} innings summary</h2>
+            </div>
+            <span className="panel-tag">{summary.source === 'ai' ? 'AI' : 'AUTO'}</span>
+          </div>
+          <ul className="summary-list">
+            {summary.highlights.map((line, index) => (
+              <li key={`${summary.innings}-${index}`}>{line}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
 function LoadingPanel() {
   return (
     <div aria-busy="true" aria-label="Loading match" className="loading-panel" role="group">
@@ -206,6 +234,7 @@ export function App() {
     announcement,
     chatMessages,
     leaderboardVersion,
+    summaries,
     retry,
   } = useMatchSocket('demo');
 
@@ -357,12 +386,15 @@ export function App() {
           </section>
         ) : snapshot ? (
           <div className="live-layout">
-            <Scoreboard
-              balls={balls}
-              state={snapshot.state}
-              teamA={snapshot.match.teamA}
-              teamB={snapshot.match.teamB}
-            />
+            <div className="live-primary">
+              <Scoreboard
+                balls={balls}
+                state={snapshot.state}
+                teamA={snapshot.match.teamA}
+                teamB={snapshot.match.teamB}
+              />
+              <InningsSummary summaries={summaries} />
+            </div>
             <section className="panel feed-panel" aria-label="Ball-by-ball feed">
               <div className="panel-heading">
                 <div>

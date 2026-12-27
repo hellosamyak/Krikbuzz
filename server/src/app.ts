@@ -10,6 +10,7 @@ import { predictionsRouter } from './routes/predictions.js';
 import { createChatRouter } from './routes/chat.js';
 import { llm, type LlmClient } from './llm.js';
 import { configureCommentaryClient } from './commentary.js';
+import { configureInningsSummaryClient } from './inningsSummary.js';
 import { createAskRouter } from './routes/ask.js';
 import { createSlidingLimiter } from './rateLimit.js';
 
@@ -34,6 +35,7 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 export function createApp(options: {
   chatLlm?: LlmClient;
   commentaryLlm?: LlmClient;
+  summaryLlm?: LlmClient;
   askLlm?: LlmClient;
 } = {}) {
   const app = express();
@@ -53,6 +55,7 @@ export function createApp(options: {
   app.use('/api', apiLimiter);
   app.use(express.json({ limit: '32kb' }));
   if (options.commentaryLlm) configureCommentaryClient(options.commentaryLlm);
+  if (options.summaryLlm) configureInningsSummaryClient(options.summaryLlm);
 
   app.get('/api/health', (_req, res) => {
     const body: HealthResponse = { status: 'ok' };

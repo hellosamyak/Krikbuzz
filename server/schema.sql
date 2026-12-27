@@ -38,6 +38,15 @@ CREATE TABLE IF NOT EXISTS commentary_cache (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS innings_summaries (
+  match_id text NOT NULL,
+  innings integer NOT NULL,
+  highlights jsonb NOT NULL,
+  source text NOT NULL CHECK (source IN ('template', 'ai')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, innings)
+);
+
 CREATE TABLE IF NOT EXISTS predictions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   match_id text NOT NULL REFERENCES matches(id),

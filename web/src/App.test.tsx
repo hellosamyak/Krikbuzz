@@ -1,7 +1,7 @@
 import { apply, createBallData, createInitialState } from '@krikbuzz/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { BallFeed, Scoreboard, formatBallPosition } from './App';
+import { BallFeed, InningsSummary, Scoreboard, formatBallPosition } from './App';
 import { advanceMatchState } from './useMatchSocket';
 
 const battingOrder = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11'];
@@ -92,5 +92,23 @@ describe('live match display', () => {
     expect(renderToStaticMarkup(
       <Scoreboard state={secondInnings} balls={[]} teamA="Team A" teamB="Team B" />,
     )).toContain('2nd innings');
+  });
+
+  it('renders innings summary highlights in Live', () => {
+    const markup = renderToStaticMarkup(
+      <InningsSummary summaries={[{
+        type: 'innings_summary',
+        innings: 1,
+        highlights: ['Innings 1: 148/6 in 20.0 overs.', 'Aarav Mehta top-scored with 48 runs.', 'Vikram Shore took 3 wickets.'],
+        source: 'ai',
+      }]} />,
+    );
+
+    expect(markup).toContain('1st innings summary');
+    expect(markup).toContain('Innings 1: 148/6 in 20.0 overs.');
+    expect(markup).toContain('Aarav Mehta top-scored with 48 runs.');
+    expect(markup).toContain('Vikram Shore took 3 wickets.');
+    expect(markup).toContain('>AI<');
+    expect(renderToStaticMarkup(<InningsSummary summaries={[]} />)).toBe('');
   });
 });

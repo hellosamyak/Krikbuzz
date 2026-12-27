@@ -3,6 +3,13 @@ import { apply } from '@krikbuzz/shared';
 import type { BallData, MatchState } from '@krikbuzz/shared';
 import type { ChatMessage } from './FanPanels';
 
+export interface InningsSummaryData {
+  type: 'innings_summary';
+  innings: number;
+  highlights: string[];
+  source: 'template' | 'ai';
+}
+
 interface MatchSnapshot {
   match: {
     id: string;
@@ -14,6 +21,7 @@ interface MatchSnapshot {
   state: MatchState;
   lastSeq: number;
   recentBalls: BallData[];
+  summaries?: InningsSummaryData[];
 }
 
 type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'offline';
@@ -28,6 +36,7 @@ interface MatchSocketState {
   lastSeq: number;
   chatMessages: ChatMessage[];
   leaderboardVersion: number;
+  summaries: InningsSummaryData[];
 }
 
 type Action =
@@ -35,6 +44,7 @@ type Action =
   | { type: 'snapshot'; snapshot: MatchSnapshot }
   | { type: 'ball'; ball: BallData }
   | { type: 'commentary'; ballSeq: number; text: string }
+  | { type: 'summary'; summary: InningsSummaryData }
   | { type: 'connection'; connection: ConnectionStatus }
   | { type: 'chat'; message: ChatMessage }
   | { type: 'leaderboard' }
@@ -62,6 +72,7 @@ const initialState: MatchSocketState = {
   lastSeq: 0,
   chatMessages: [],
   leaderboardVersion: 0,
+  summaries: [],
 };
 
 function announce(ball: BallData): string {
@@ -85,6 +96,7 @@ function reducer(state: MatchSocketState, action: Action): MatchSocketState {
         lastSeq: action.snapshot.lastSeq,
         loading: false,
         error: null,
+        summaries: [...(action.snapshot.summaries ?? [])].sort((a, b) => a.innings - b.innings),
       };
     case 'ball': {
       if (action.ball.seq <= state.lastSeq) return state;
@@ -108,6 +120,11 @@ function reducer(state: MatchSocketState, action: Action): MatchSocketState {
           ball.seq === action.ballSeq ? { ...ball, commentary: action.text } : ball
         )),
       };
+    case 'summary': {
+      const summaries = [...state.summaries.filter((s) => s.innings !== action.summary.innings), action.summary]
+        .sort((a, b) => a.innings - b.innings);
+      return { ...state, summaries };
+    }
     case 'connection':
       return { ...state, connection: action.connection };
     case 'chat': {
@@ -137,6 +154,15 @@ function isChatMessage(value: unknown): value is ChatMessage {
     && typeof value.name === 'string'
     && typeof value.text === 'string'
     && typeof value.at === 'string';
+}
+
+function isInningsSummary(value: unknown): value is InningsSummaryData {
+  return isRecord(value)
+    && value.type === 'innings_summary'
+    && isNumber(value.innings)
+    && Array.isArray(value.highlights)
+    && value.highlights.every((line) => typeof line === 'string')
+    && (value.source === 'template' || value.source === 'ai');
 }
 
 function isBallData(value: unknown): value is BallData {
@@ -283,6 +309,8 @@ export function useMatchSocket(matchId: string) {
         } else if (message.type === 'commentary'
           && isNumber(message.ballSeq) && typeof message.text === 'string') {
           dispatch({ type: 'commentary', ballSeq: message.ballSeq, text: message.text });
+        } else if (message.type === 'innings_summary' && isInningsSummary(message)) {
+          dispatch({ type: 'summary', summary: message });
         } else if (message.type === 'chat' && isChatMessage(message)) {
           dispatch({ type: 'chat', message });
         } else if (message.type === 'leaderboard') {

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { bus, subscriberCount } from './bus.js';
 import { pool } from './db.js';
 import { llm, type LlmClient } from './llm.js';
+import { allowedNumbers, validNumbers } from './numberCheck.js';
 
 const resultSchema = z.array(z.object({
   id: z.union([z.number(), z.string()]),
@@ -36,30 +37,14 @@ export function cacheKeyFor(ball: BallData): string {
 }
 
 function numberWordsForBall(ball: BallData): Set<string> {
-  const allowed = new Set<string>();
-  const words = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
-  const values = [
+  return allowedNumbers([
     ball.innings, ball.over, ball.ball, ball.runs.bat, ball.runs.extras,
     ball.score.runs, ball.score.wickets,
-  ];
-  for (const value of values) {
-    const text = String(value);
-    allowed.add(text);
-    if (value >= 0 && value < words.length) allowed.add(words[value]);
-  }
-  return allowed;
+  ]);
 }
 
 export function validCommentaryLine(ball: BallData, line: string): boolean {
-  if (line.split(/\s+/).filter(Boolean).length > 20) return false;
-  const allowed = numberWordsForBall(ball);
-  const digitTokens = line.match(/\d+(?:\.\d+)?/g) ?? [];
-  if (digitTokens.some((token) => !allowed.has(token))) return false;
-  const words = line.toLowerCase().match(/[a-z]+/g) ?? [];
-  return !words.some((word) => (
-    /^(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/.test(word)
-    && !allowed.has(word)
-  ));
+  return validNumbers(line, numberWordsForBall(ball));
 }
 
 interface QueuedBall {

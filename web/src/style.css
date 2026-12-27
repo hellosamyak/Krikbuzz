@@ -244,6 +244,13 @@ a:focus-visible,
   gap: 18px;
 }
 
+.live-primary {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+}
+
 .scoreboard,
 .panel {
   border: 1px solid var(--line);
@@ -454,6 +461,45 @@ a:focus-visible,
   font-variant-numeric: tabular-nums;
   font-weight: 750;
   letter-spacing: 0.08em;
+}
+
+.summary-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: summary;
+}
+
+.summary-list li {
+  position: relative;
+  padding: 10px 12px 10px 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0e1512;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  counter-increment: summary;
+}
+
+.summary-list li::before {
+  content: counter(summary);
+  position: absolute;
+  top: 10px;
+  left: 11px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #263b1f;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .feed-list {

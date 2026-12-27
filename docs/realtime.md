@@ -13,11 +13,11 @@
 - POST /api/matches/:id/simulate (admin)
 
 ## Extra
-- GET /api/matches/:id -> {match, state, openPrediction:{innings,over}, lastSeq, recentBalls (30)}
+- GET /api/matches/:id -> {match, state, openPrediction:{innings,over}, lastSeq, recentBalls (30), summaries}
 - GET /api/matches/:id/chat -> last 50
 
 ## WS messages
-`ball` (docs/engine.md) · `commentary` {ballSeq,text} · `chat` {id,name,text,at} · `leaderboard` {top} · `synced` {lastSeq}
+`ball` (docs/engine.md) · `commentary` {ballSeq,text} · `innings_summary` {innings,highlights,source} · `chat` {id,name,text,at} · `leaderboard` {top} · `synced` {lastSeq}
 Only `ball` carries a field called `seq`.
 
 ## Catch-up without gaps or duplicates

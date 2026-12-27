@@ -5,6 +5,7 @@ import { requireAuth, requireRole } from '../auth.js';
 import { readBallsSince } from '../balls.js';
 import { publishBall } from '../bus.js';
 import { pool } from '../db.js';
+import { readInningsSummaries } from '../inningsSummary.js';
 import { openPredictionFor } from '../predictions.js';
 import { currentState, type MatchRow } from '../state.js';
 import { writeBall } from '../writer.js';
@@ -55,16 +56,20 @@ matchesRouter.get('/matches/:id', async (req, res, next) => {
     }
     const row = rows[0];
     const state = currentState(row);
-    const { rows: recent } = await pool.query<{ data: BallData }>(
-      'SELECT data FROM balls WHERE match_id = $1 ORDER BY seq DESC LIMIT 30',
-      [id],
-    );
+    const [{ rows: recent }, summaries] = await Promise.all([
+      pool.query<{ data: BallData }>(
+        'SELECT data FROM balls WHERE match_id = $1 ORDER BY seq DESC LIMIT 30',
+        [id],
+      ),
+      readInningsSummaries(id),
+    ]);
     res.json({
       match: toMatch(row),
       state,
       openPrediction: openPredictionFor(state, recent[0]?.data),
       lastSeq: Number(row.last_seq),
       recentBalls: recent.map((r) => r.data).reverse(),
+      summaries,
     });
   } catch (err) {
     next(err);

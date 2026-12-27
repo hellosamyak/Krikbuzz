@@ -5,6 +5,7 @@ import { config } from './config.js';
 export type BusEvent =
   | { type: 'ball'; matchId: string; ball: BallData; at: number }
   | { type: 'commentary'; matchId: string; ballSeq: number; text: string }
+  | { type: 'innings_summary'; matchId: string; innings: number; highlights: string[]; source: 'template' | 'ai' }
   | { type: 'chat'; matchId: string; id: string; name: string; text: string; at: string }
   | { type: 'leaderboard'; matchId: string; top: unknown[] };
 
@@ -180,6 +181,8 @@ export function eventToMessage(event: BusEvent): Record<string, unknown> {
       return { ...event.ball, at: event.at };
     case 'commentary':
       return { type: 'commentary', ballSeq: event.ballSeq, text: event.text };
+    case 'innings_summary':
+      return { type: 'innings_summary', innings: event.innings, highlights: event.highlights, source: event.source };
     case 'chat':
       return { type: 'chat', id: event.id, name: event.name, text: event.text, at: event.at };
     case 'leaderboard':

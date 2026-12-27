@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { BallData } from '@krikbuzz/shared';
 import { WebSocket } from 'ws';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { configureInningsSummaryClient } from './inningsSummary.js';
 import { createApp } from './app.js';
 import { bus } from './bus.js';
 import { initDb, pool } from './db.js';
@@ -93,6 +94,7 @@ function assertContiguous(seqs: number[], startSeq: number): void {
 beforeAll(async () => {
   await initDb();
   dbInitialized = true;
+  configureInningsSummaryClient(async () => []);
   await pool.query(
     `INSERT INTO matches (id, title, team_a, team_b, status, last_seq, state)
      VALUES ($1, 'WS Test Match', 'Northern Falcons', 'Coastal Titans', 'live', 0, '{}'::jsonb)
