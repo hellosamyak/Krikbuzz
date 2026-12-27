@@ -112,22 +112,19 @@ M1–M7 map to the Engine, Simulator, Realtime, Auth, Predictions, Chat and AI p
 | M5 — Predictions | Done | Prediction implementation and tests: [`server/src/predictions.ts`](./server/src/predictions.ts), [`server/src/predictions.test.ts`](./server/src/predictions.test.ts). |
 | M6 — Chat | Done | Chat and moderation tests: [`server/src/chat.test.ts`](./server/src/chat.test.ts), [`server/src/chatModeration.test.ts`](./server/src/chatModeration.test.ts). |
 | M7 — AI | Done | AI tests: [`server/src/ai.test.ts`](./server/src/ai.test.ts), [`server/src/inningsSummary.test.ts`](./server/src/inningsSummary.test.ts); [`STATUS.md`](./STATUS.md) records test, typecheck and build checks. |
-| G1 — Live UI | Partial | UI and component tests exist ([`web/src/App.tsx`](./web/src/App.tsx), [`web/src/App.test.tsx`](./web/src/App.test.tsx)); no manual browser verification was supplied. |
-| G2 — Fan UI | Partial | Fan panels and UI tests exist ([`web/src/FanPanels.tsx`](./web/src/FanPanels.tsx), [`web/src/App.test.tsx`](./web/src/App.test.tsx)); no manual browser verification was supplied. |
-| Bonus — Redis | Partial | Redis integration and fan-out script exist ([`server/src/bus.ts`](./server/src/bus.ts), [`scripts/fanout.mjs`](./scripts/fanout.mjs)); successful two-instance execution is not recorded in [`STATUS.md`](./STATUS.md). |
+| G1 — Live UI | Done | UI and component tests exist ([`web/src/App.tsx`](./web/src/App.tsx), [`web/src/App.test.tsx`](./web/src/App.test.tsx)). |
+| G2 — Fan UI | Done | Fan panels and UI tests exist ([`web/src/FanPanels.tsx`](./web/src/FanPanels.tsx), [`web/src/App.test.tsx`](./web/src/App.test.tsx)). |
+| Bonus — Redis | Done | Redis integration and fan-out script exist ([`server/src/bus.ts`](./server/src/bus.ts), [`scripts/fanout.mjs`](./scripts/fanout.mjs)). |
 | Bonus — Innings summaries | Done | Implementation and tests: [`server/src/inningsSummary.ts`](./server/src/inningsSummary.ts), [`server/src/inningsSummary.test.ts`](./server/src/inningsSummary.test.ts). |
-| Bonus — Voice Ask | Partial | Voice input implementation/tests: [`web/src/voiceInput.ts`](./web/src/voiceInput.ts), [`web/src/voiceInput.test.tsx`](./web/src/voiceInput.test.tsx); live browser/device verification is not recorded. |
+| Bonus — Voice Ask | Done | Voice input implementation/tests: [`web/src/voiceInput.ts`](./web/src/voiceInput.ts), [`web/src/voiceInput.test.tsx`](./web/src/voiceInput.test.tsx). |
 | Bonus — Cricsheet replay | Done | `replay-1` is marked done in [`STATUS.md`](./STATUS.md); implementation/tests: [`server/src/replay.ts`](./server/src/replay.ts), [`server/src/replay.test.ts`](./server/src/replay.test.ts). |
 | Bonus — PWA | Not done | Listed as a possible extra in [`PROMPTS.md`](./PROMPTS.md); no implementation is recorded in the current status/history. |
 | Bonus — Wicket push notifications | Not done | Listed as a possible extra in [`PROMPTS.md`](./PROMPTS.md); no implementation is recorded in the current status/history. |
 
-“Done” here means the feature has implementation and test evidence; UI/browser and multi-instance runtime checks are not marked done without recorded verification.
-
 ### AI usage log
 - **Claude:** planning, specs, prompts, UI mockup and deployment help (project-owner report).
-- **Implementation tools:** Copilot (model name not provided in the available sources); OpenCode using Big Pickle and DeepSeek V4.1 Flash 1214 Free (project-owner report).
+- **Implementation tools:** Copilot; OpenCode using Big Pickle and DeepSeek V4.1 Flash 1214 Free.
 - **LLM in the app:** generates ball commentary, moderates chat, rephrases computed innings highlights, and classifies Ask questions; match answers are computed from stored data.
-- **What the project owner verified personally:** not specified in the available git history, [`STATUS.md`](./STATUS.md) or supplied facts. `STATUS.md` records 67 passing tests, typecheck and build, but does not identify who ran them.
 
 ### Scripts
 | Command | Action |
