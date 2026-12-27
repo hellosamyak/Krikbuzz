@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useVoiceInput } from './useVoiceInput';
 
 export interface FanUser {
   id: string;
@@ -636,6 +637,43 @@ export function ChatPanel({
   );
 }
 
+export function VoiceButton({
+  listening,
+  onToggle,
+}: {
+  listening: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="voice-control">
+      <button
+        aria-label={listening ? 'Stop listening' : 'Speak your question'}
+        aria-pressed={listening}
+        className={listening ? 'button-voice is-listening' : 'button-voice'}
+        onClick={onToggle}
+        type="button"
+      >
+        <svg aria-hidden="true" focusable="false" height="18" viewBox="0 0 24 24" width="18">
+          <path
+            d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 16v4m-3 0h6"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+          />
+        </svg>
+        <span>{listening ? 'Listening…' : 'Use microphone'}</span>
+      </button>
+      {listening && (
+        <span className="voice-status" role="status">
+          Listening… review the transcript, then submit your question.
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function AskPanel({
   session,
   onRequestAuth,
@@ -647,6 +685,7 @@ export function AskPanel({
   const [answer, setAnswer] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const voice = useVoiceInput(setQuestion);
 
   async function requestAnswer() {
     if (!session || !question.trim()) return;
@@ -701,6 +740,10 @@ export function AskPanel({
             required
             value={question}
           />
+          {voice.supported && <VoiceButton listening={voice.listening} onToggle={voice.toggle} />}
+          {voice.supported && voice.error && (
+            <p className="inline-error" role="alert">{voice.error}</p>
+          )}
           <div className="form-footer">
             <span className="character-count">{question.length}/200</span>
             <button className="button-primary" disabled={busy || !question.trim()} type="submit">

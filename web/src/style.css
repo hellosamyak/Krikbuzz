@@ -923,6 +923,39 @@ a:focus-visible,
   border-top: 1px solid var(--line);
 }
 
+.voice-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.button-voice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-raised);
+  color: var(--soft);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.button-voice.is-listening {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.voice-status {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .form-footer {
   display: flex;
   align-items: center;

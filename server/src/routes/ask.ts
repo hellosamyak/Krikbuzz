@@ -5,7 +5,9 @@ import { requireAuth } from '../auth.js';
 import { pool } from '../db.js';
 import { llm, type LlmClient } from '../llm.js';
 import { createSlidingLimiter } from '../rateLimit.js';
-import { TEAMS } from '../script.js';
+import { findPlayerInQuestion, matchPlayerName } from '../playerMatch.js';
+
+export { matchPlayerName };
 
 const askBody = z.object({ question: z.string().trim().min(1).max(200) });
 const idParam = z.object({ id: z.string().min(1).max(100) });
@@ -27,21 +29,11 @@ export type AskIntent = z.infer<typeof intentSchema>;
 
 const fallbackAnswer = "I can't answer that from this match's data.";
 
-function allPlayers(): string[] {
-  return [...new Set(Object.values(TEAMS).flat())];
-}
-
-export function matchPlayerName(value: string | undefined): string | undefined {
-  if (!value) return undefined;
-  const target = value.trim().toLowerCase();
-  return allPlayers().find((name) => name.toLowerCase() === target);
-}
-
 function keywordIntent(question: string): AskIntent {
   const q = question.toLowerCase();
   if (/ignore|500|will win|predict.*win|winner/.test(q)) return { intent: 'unsupported' };
 
-  const player = allPlayers().find((name) => q.includes(name.toLowerCase()));
+  const player = findPlayerInQuestion(question);
   if (/top.*scorer|highest.*score|most.*runs/.test(q)) return { intent: 'top_scorer' };
   if (/top.*wicket|most.*wicket/.test(q)) return { intent: 'top_wicket_taker' };
   if (/required.*rate/.test(q)) return { intent: 'required_rate' };
@@ -64,7 +56,7 @@ async function mapIntent(question: string, client: LlmClient): Promise<AskIntent
       [
         {
           role: 'system',
-          content: `Map the question to one JSON object. Fixed intents: ${intents.join(', ')}. Use exact squad player names where possible. Return only JSON with intent and optional player, team, innings. Never calculate or write a number.`,
+          content: `Map the question to one JSON object. Fixed intents: ${intents.join(', ')}. Use exact squad player names where possible, and never guess an unclear or ambiguous player. Return only JSON with intent and optional player, team, innings. Never calculate or write a number.`,
         },
         { role: 'user', content: `Question: ${question}` },
       ],
